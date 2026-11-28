@@ -9,7 +9,7 @@ from runtime.actor import Scope
 from runtime.billing import service as billing
 from runtime.calls import service as calls
 from runtime.enums import Stage
-from runtime.exceptions import Conflict, UpstreamError
+from runtime.exceptions import UpstreamError
 from runtime.kit.text import JsonObject
 from runtime.kit.time import epoch
 from runtime.live.parts import LiveParts
@@ -31,12 +31,11 @@ THE_TEXT = "the text a flow asked it to read"
 
 @dataclass(frozen=True, slots=True)
 class Extracting:
-    """One extract step of a run: whose account, the words, the object's schema, what to look for, the model."""
+    """One extract step of a run: the words, the object's schema, what to look for, the model."""
 
     app: str
     flow: str
     run: str
-    agent: str
     text: str
     shape: JsonObject
     instructions: str | None = None
@@ -46,20 +45,16 @@ class Extracting:
     @classmethod
     def of(cls, app: str, flow: str, run: str, asked: ExtractStep) -> Self:
         """The step as its run's process sent it, for the run of the flow of the app."""
-        return cls(app, flow, run, asked.agent, asked.text, asked.shape, asked.instructions, asked.model)
+        return cls(app, flow, run, asked.text, asked.shape, asked.instructions, asked.model)
 
 
 # One written turn, held to the org's messages as a chat's turn is, on the org's own key for the vendor
 # or one the platform lends it (`lends`). The request is metered whether the model answered by the tool
-# or not: it was asked, and it spent. The agent's own log is claimed for the org first, in a transaction
-# of its own that commits before the spend is written: the log's writer appends on its own connection,
-# and a claim left open in the step's transaction held it until the step gave up (found by the suite).
+# or not: it was asked, and it spent. What it spent is of no call and of no agent, so no log holds it:
+# it is a metered entry of the org's own (`calls.meter`), written before the step that asked goes on.
+# Until 2026-11-28 it was written on an agent's log, and a flow had to name an agent that read nothing.
 async def extract(session: AsyncSession, live: LiveParts, scope: Scope, asked: Extracting) -> JsonObject:
     """The object the model read from the words; UpstreamError when it would not answer by the schema."""
-    async with live.sessions.begin() as own:
-        owner = await calls.claim_agent_log(own, asked.agent, scope.org)
-    if owner != scope.org:
-        raise Conflict(f"the agent {asked.agent} is another org's: a flow extracts on its own org's agents")
     await billing.admit_turn(session, scope.org, scope.env, turns=1, tokens=0, at=epoch())
     catalog = await providers.get_catalog(session)
     keys = await providers.keys_of(session, live.vault, scope)
@@ -79,7 +74,7 @@ async def extract(session: AsyncSession, live: LiveParts, scope: Scope, asked: E
         cost=providers.cost_of(usage, catalog),
         own_key=not running.lent,
     )
-    await live.logs.agent(asked.agent).append(MODEL_SPENT, spent.dump())
+    await calls.meter(live.sessions, live.feeds, scope, MODEL_SPENT, spent, epoch())
     if answer.arguments is None:
         raise UpstreamError(f"the model answered without calling {TOOL}: it said {answer.text.strip()[:200]!r}")
     return dict(answer.arguments)

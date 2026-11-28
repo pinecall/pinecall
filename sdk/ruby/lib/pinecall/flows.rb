@@ -179,13 +179,11 @@ module Pinecall
         (waited("seen", asked) || {})[:seen] == true
       end
 
-      # Have a model read words into an object, outside any call, on the agent's account: `schema` is a JSON
-      # Schema of an object. Nothing is listed among the calls; the request counts as one written turn.
-      def extract(text, schema, agent:, instructions: nil, model: nil)
-        slug = @slug_of.call(agent)
-        raise DeclarationRefused, "#{@flow.name}: #{agent} is no agent this process serves" if slug.nil?
-
-        said = waited("extract", { agent: slug, text:, schema:, instructions:, model: }.compact) || {}
+      # Have a model read words into an object, outside any call, with no agent: `schema` is a JSON Schema of an
+      # object, `model:` is `vendor/model` (unsaid, the platform's own). The request counts as one written turn of
+      # the org, and what it spent is listed in its usage under the app.
+      def extract(text, schema, instructions: nil, model: nil)
+        said = waited("extract", { text:, schema:, instructions:, model: }.compact) || {}
         raise ExtractRefused.new(said[:refused] || "unanswered", said[:message] || "nothing read") unless said[:data].is_a?(Hash)
 
         said[:data]

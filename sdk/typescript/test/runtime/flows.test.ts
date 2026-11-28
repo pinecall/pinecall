@@ -194,13 +194,13 @@ describe("a run", () => {
     expect("result" in kept.runs.get(quiet.id)!).toBe(false);
   });
 
-  it("has a model read words into a zod object on the agent's account, and throws what refused it", async () => {
+  it("has a model read words into a zod object with no agent, and throws what refused it", async () => {
     const Notice = z.object({ phone: z.string(), name: z.string() });
     const read: unknown[] = [];
     const notice = flow("notice", async (mail, step) => {
-      read.push(await step.extract(String(mail["text"]), Notice, { agent: Reminder, instructions: "The person who asked." }));
+      read.push(await step.extract(String(mail["text"]), Notice, { instructions: "The person who asked." }));
       kept.extracted = { data: null, refused: "Forbidden", message: "google is not lent to the org" };
-      await step.extract(String(mail["text"]), { type: "object", properties: { phone: { type: "string" } } }, { agent: Reminder, model: "google/gemini-3.5-flash-lite" });
+      await step.extract(String(mail["text"]), { type: "object", properties: { phone: { type: "string" } } }, { model: "google/gemini-3.5-flash-lite" });
     });
 
     const run = await started(kept.door, notice, "mail-7", { text: "Hay una nueva consulta de Soledad." });
@@ -208,7 +208,8 @@ describe("a run", () => {
     expect(advanced).toEqual({ status: "failed", error: "ExtractRefused: google is not lent to the org" });
     expect(read).toEqual([{ phone: "+541131258777", name: "Soledad" }]);
     const [first, second] = kept.runs.get(run.id)!.steps.map((step) => step.asked as Record<string, unknown>);
-    expect(first).toMatchObject({ agent: "brightside-reminder", text: "Hay una nueva consulta de Soledad.", instructions: "The person who asked." });
+    expect(first).toMatchObject({ text: "Hay una nueva consulta de Soledad.", instructions: "The person who asked." });
+    expect("agent" in first!).toBe(false);
     expect((first!["schema"] as Record<string, unknown>)["type"]).toBe("object");
     expect(second).toMatchObject({ model: "google/gemini-3.5-flash-lite", schema: { type: "object", properties: { phone: { type: "string" } } } });
     expect(new ExtractRefused("Forbidden", "x").refused).toBe("Forbidden");

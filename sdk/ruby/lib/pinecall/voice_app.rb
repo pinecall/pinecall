@@ -74,7 +74,7 @@ module Pinecall
       self
     end
 
-    # An agent the app holds with no line of its own: one its flows call, text or read with.
+    # An agent the app holds with no line of its own: one its flows call, text or send a template with.
     def agent(cls)
       raise DeclarationRefused, "an agent is a class that extends Pinecall::Agent" unless agent?(cls)
 

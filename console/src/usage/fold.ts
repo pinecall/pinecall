@@ -75,7 +75,9 @@ const NOTHING: Sum = { calls: 0, minutes: 0, messages: 0, tokens: 0, evals: 0, s
 /** One call's rows as one line. */
 export interface CallBill extends Sum {
   call: string;
+  /** Empty on a line of no agent: what a flow's model spent, which names its app. */
   agent: string;
+  app: string;
   at: number;
 }
 
@@ -88,7 +90,7 @@ export function byCall(rows: readonly UsageRow[]): CallBill[] {
   const bills = new Map<string, CallBill>();
   for (const row of rows) {
     const under = row.call === "" ? `row ${row.cursor}` : row.call;
-    const bill = bills.get(under) ?? { ...NOTHING, call: row.call, agent: row.agent, at: row.at, calls: row.call === "" ? 0 : 1 };
+    const bill = bills.get(under) ?? { ...NOTHING, call: row.call, agent: row.agent, app: row.app, at: row.at, calls: row.call === "" ? 0 : 1 };
     bill.minutes += row.minutes;
     bill.messages += row.messages;
     bill.tokens += row.input_tokens + row.output_tokens;
@@ -151,9 +153,23 @@ export function saidOf(measure: Measure, value: number): string {
   return measure === "cost" ? spent(value) : measure === "minutes" ? `${value.toFixed(1)} min` : count(Math.round(value));
 }
 
-/** One line an agent, the most of the measure first. */
-export function byAgent(bills: readonly CallBill[], measure: Measure): Group[] {
-  return [...grouped(bills, (bill) => bill.agent).values()].sort((one, other) => measured(other, measure) - measured(one, measure) || one.name.localeCompare(other.name));
+/** Who spent: an agent, or an app whose flows asked a model outside any call. */
+export interface Spender extends Group {
+  /** An app's flows, not an agent: it has requests to a model, and no calls. */
+  flows: boolean;
+}
+
+/** One line an agent and one an app's flows, the most of the measure first. An agent and an app may share a name, and stay two lines. */
+export function bySpender(bills: readonly CallBill[], measure: Measure): Spender[] {
+  const spenders = new Map<string, Spender>();
+  for (const bill of bills) {
+    const flows = bill.agent === "";
+    const key = flows ? `app ${bill.app}` : `agent ${bill.agent}`;
+    const spender = spenders.get(key) ?? { ...NOTHING, name: flows ? bill.app : bill.agent, flows };
+    add(spender, bill);
+    spenders.set(key, spender);
+  }
+  return [...spenders.values()].sort((one, other) => measured(other, measure) - measured(one, measure) || one.name.localeCompare(other.name));
 }
 
 /** The calls that cost the most, the costliest first. */

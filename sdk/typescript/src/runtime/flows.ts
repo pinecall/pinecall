@@ -69,11 +69,9 @@ export interface Parses<T> {
 
 /** What a model is asked to read with: the agent whose account it runs on, what to look for, and the model. */
 export interface ExtractOptions {
-  /** The agent whose org's keys and log the model runs on: its request is metered there as one written turn. */
-  agent: Ctor;
   /** What to look for, beside the schema: `"The person who asked, never the agency."` */
   instructions?: string;
-  /** `vendor/model`; unsaid, the platform's own for a written turn. */
+  /** The model that reads, as `vendor/model`: `"google/gemini-3.5-flash-lite"`. Unsaid, the platform's own for written words. */
   model?: string;
 }
 
@@ -127,11 +125,12 @@ export interface Step {
   /** Have an agent send a contact one WhatsApp template, the one message that opens a conversation there: `step.template(visit.phone, Reminder, "visit_reminder", { language: "en_US", variables: ["Ana", "9:30"] })`. In the sandbox it is answered `simulated` and never sent. */
   template(to: string, agent: Ctor, template: string, options: TemplateOptions): Promise<Templated>;
   /**
-   * Have a model read words into an object, outside any call: `step.extract(mail.text, Notice, { agent: Reader })`.
-   * The schema is a zod object (the answer is parsed by it) or a JSON Schema of an object. Nothing is listed among
-   * the calls; the request counts as one written turn. Throws ExtractRefused when nothing could read it.
+   * Have a model read words into an object, outside any call: `step.extract(mail.text, NoticeData, { model: "google/gemini-3.5-flash-lite" })`.
+   * The schema is a zod object (the answer is parsed by it) or a JSON Schema of an object. No agent is involved and
+   * nothing is listed among the calls; the request counts as one written turn of the org, and what it spent is
+   * listed in the org's usage under the app. Throws ExtractRefused when nothing could read it.
    */
-  extract<T extends Data>(text: string, schema: Parses<T> | Data, options: ExtractOptions): Promise<T>;
+  extract<T extends Data>(text: string, schema: Parses<T> | Data, options?: ExtractOptions): Promise<T>;
   /** Wait for an event of the app whose data has what `match` names, for `within` at most; null when it gave up. */
   waitFor(event: string, options?: { match?: Data; within?: string }): Promise<Data | null>;
   /**
@@ -317,13 +316,11 @@ export async function advance(door: AppDoor, of: Flow, run: KeptRun, slugOf: (ag
       }
     },
     // Over as it is answered: the model is asked once, and what it read is the journal's from then on.
-    extract: async <T extends Data>(text: string, schema: Parses<T> | Data, options: ExtractOptions): Promise<T> => {
-      const slug = slugOf(options.agent);
-      if (slug === undefined) throw new DeclarationRefused(`${of.name}: ${options.agent.name} is no agent this process serves`);
+    extract: async <T extends Data>(text: string, schema: Parses<T> | Data, options: ExtractOptions = {}): Promise<T> => {
       const parser = typeof (schema as Partial<Parses<T>>).parse === "function" ? (schema as Parses<T>) : undefined;
       const shape = jsonSchemaOf(schema);
       const told = Object.fromEntries(Object.entries({ instructions: options.instructions, model: options.model }).filter(([, value]) => value !== undefined));
-      const answered = ((await waited("extract", { agent: slug, text, schema: shape, ...told })) ?? {}) as Data;
+      const answered = ((await waited("extract", { text, schema: shape, ...told })) ?? {}) as Data;
       if (answered["data"] === null || typeof answered["data"] !== "object") throw new ExtractRefused(String(answered["refused"] ?? "unanswered"), String(answered["message"] ?? "the model read nothing"));
       return (parser === undefined ? answered["data"] : parser.parse(answered["data"])) as T;
     },

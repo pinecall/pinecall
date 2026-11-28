@@ -25,9 +25,8 @@ A_TEMPLATE_ASKS = (
     "+E.164, the template approved at Meta and its language's code, and what fills its body in order"
 )
 A_EXTRACT_ASKS = (
-    "an extract step asks {agent, text, schema, instructions?, model?}: the agent whose account the model runs on, the "
-    "words to read, the JSON Schema of the object to give back (type object, with properties), what to look for, and "
-    "a model as vendor/model"
+    "an extract step asks {text, schema, instructions?, model?}: the words to read, the JSON Schema of the object to "
+    "give back (type object, with properties), what to look for, and a model as vendor/model"
 )
 A_SEEN_ASKS = (
     "a seen step asks {key, within_s?}: what is marked (a contact and what it was about), and how many "
@@ -132,9 +131,8 @@ def _an_object_schema(given: JsonObject) -> JsonObject:
 
 
 class ExtractStep(_Asked):
-    """`extract` asks `{agent, text, schema, instructions?, model?}`: a model reads the words into an object."""
+    """`extract` asks `{text, schema, instructions?, model?}`: a model reads the words into an object, for the run."""
 
-    agent: str
     text: str = Field(min_length=1, max_length=LONGEST_TEXT)
     # `schema` itself is a name pydantic's models keep for their own.
     shape: Annotated[JsonObject, AfterValidator(_an_object_schema)] = Field(alias="schema")

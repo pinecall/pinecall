@@ -296,8 +296,11 @@ class UsageRow(Row):
 
     cursor: int
     org: str
+    # Empty on a row that is of no agent: what a flow's model spent, which names its app instead.
     agent: str
     call: str
+    # The app whose flow asked a model outside a call; empty on every other row.
+    app: str = ""
     type: str
     at: float
     minutes: float = Field(validation_alias=AliasPath("used", "minutes"))

@@ -218,8 +218,8 @@ export class VoiceApp {
   }
 
   /**
-   * An agent the app holds with no line of its own: one its flows call, text or read with
-   * (`step.call(number, Reminder)`, `step.extract(text, Notice, { agent: Reader })`). `app.agent(Reader)`
+   * An agent the app holds with no line of its own: one its flows call, text or send a template with
+   * (`step.call(number, Reminder)`, `step.template(phone, Reminder, "visit_reminder", …)`). `app.agent(Reminder)`
    */
   agent(ctor: Ctor): this {
     if (typeof ctor !== "function" || !isAnAgent(ctor)) throw new DeclarationRefused(NOT_AN_AGENT);

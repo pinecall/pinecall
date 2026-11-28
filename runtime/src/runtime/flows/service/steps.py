@@ -224,7 +224,7 @@ async def _template(session: AsyncSession, side: LiveSide, app: App, asked: Temp
 # A model reads the words into the schema's object, outside any call: no conversation is opened and
 # nothing is listed among the calls. What refused it (a key nobody lends, the org's messages used up, a
 # model that would not answer by the schema) is the step's answer as a refused text is, and the request
-# the model was asked is metered on the agent's log whether it answered or not.
+# the model was asked is metered whether it answered or not, as an entry of no log (`calls.meter`).
 async def _extract(session: AsyncSession, side: LiveSide, app: App, run: FlowRun, asked: ExtractStep) -> JsonObject:
     try:
         return {"data": await side.extract(session, app.scope, live.Extracting.of(app.name, run.flow, run.id, asked))}

@@ -133,7 +133,7 @@ class VoiceApp:
         return self
 
     def agent(self, cls: type) -> "VoiceApp":
-        """An agent the app holds with no line: one its flows call, text or read with."""
+        """An agent the app holds with no line: one its flows call, text or send a template with."""
         if not _is_an_agent(cls):
             raise DeclarationRefused(NOT_AN_AGENT)
         if cls not in self.held:

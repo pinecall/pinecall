@@ -269,7 +269,7 @@ class Notice(BaseModel):
     name: str
 
 
-async def test_an_extract_step_reads_words_into_a_model_on_the_agents_account_and_raises_a_refusal(
+async def test_an_extract_step_reads_words_into_a_model_with_no_agent_and_raises_a_refusal(
     door: AppDoor, kept: KeptApp
 ) -> None:
     read: list[object] = []
@@ -277,17 +277,17 @@ async def test_an_extract_step_reads_words_into_a_model_on_the_agents_account_an
     @flow("notice")
     async def notice(mail: JsonObject, step: Step) -> None:
         text = str(mail["text"])
-        read.append(await step.extract(text, Notice, agent=Reminder, instructions="Who asked."))
+        read.append(await step.extract(text, Notice, instructions="Who asked."))
         kept.extracted = {"data": None, "refused": "Forbidden", "message": "google is not lent"}
         shape: JsonObject = {"type": "object", "properties": {"phone": {"type": "string"}}}
-        await step.extract(text, shape, agent=Reminder, model="google/gemini-3.5-flash-lite")
+        await step.extract(text, shape, model="google/gemini-3.5-flash-lite")
 
     run = await started(door, notice, "mail-7", {"text": "Hay una nueva consulta de Soledad."})
     advanced = await advance(door, notice, run, slug_of)
     assert (advanced.status, advanced.error) == ("failed", "ExtractRefused: google is not lent")
     assert read == [Notice(phone="+541131258777", name="Soledad")]
     first, second = (step["asked"] for step in kept.runs[run.id]["steps"])  # type: ignore[union-attr]
-    assert first["agent"] == "brightside-reminder"  # type: ignore[index]
+    assert "agent" not in first  # type: ignore[operator]
     assert first["instructions"] == "Who asked."  # type: ignore[index]
     assert first["schema"]["type"] == "object"  # type: ignore[index]
     assert second["model"] == "google/gemini-3.5-flash-lite"  # type: ignore[index]

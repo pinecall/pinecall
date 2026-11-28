@@ -13,7 +13,10 @@ from runtime.calls.models import Opener
 from runtime.enums import Env
 from runtime.kit.text import JsonObject
 from runtime.kit.time import month_of
-from tests.calls.factories import a_summary
+from runtime.wire.metrics import LLMModelUsage
+from runtime.wire.parts import Cost
+from runtime.wire.scores import ModelSpent
+from tests.calls.factories import a_summary, logs_on
 from tests.conftest import Tenant, Ticking, needs_the_database
 
 # ── what a call spends: the totals the admissions read ──
@@ -79,10 +82,10 @@ async def test_a_rebuild_counts_a_written_call_as_the_triggers_did(
 
 
 @needs_the_database
-async def test_a_flows_model_spends_one_message_its_tokens_and_its_cost_on_the_agents_log(
+async def test_a_flows_model_spent_on_an_agents_log_before_it_was_metered_with_no_log_stays_counted(
     sessions: async_sessionmaker[AsyncSession], store: Store, tenant: Tenant, agent: str, this_month: date
 ) -> None:
-    """An extract step's request is written on the agent's own log, whose head names no env: its data says it."""
+    """Until 000043 an extract step's request was written on an agent's own log, whose head names no env."""
     async with sessions.begin() as session:
         await calls.claim_agent_log(session, agent, tenant.org)
     usage_rows = [
@@ -104,3 +107,36 @@ async def test_a_flows_model_spends_one_message_its_tokens_and_its_cost_on_the_a
         used = await usage.get_usage(session, tenant.org, Env.sandbox, this_month)
     assert (used.calls, used.minutes, used.messages, used.llm_tokens) == (0, 0.0, 1, 3140)
     assert used.cost_usd == pytest.approx(0.0011)
+
+
+@needs_the_database
+async def test_what_no_log_holds_is_counted_as_it_is_metered_and_counted_again_by_a_rebuild(
+    sessions: async_sessionmaker[AsyncSession], store: Store, tenant: Tenant, ticking: Ticking, this_month: date
+) -> None:
+    """A flow's model is of no call and no agent: its metered entry counts one message, its tokens and its cost."""
+    # The discriminator is said, as whoever meters a model says it: a dump leaves a default out, and the fold reads it.
+    used_by_it = LLMModelUsage(
+        type="llm_usage", provider="google", model="flash-lite", input_tokens=3080, output_tokens=60
+    )
+    spent = ModelSpent(
+        app="front-desk-app",
+        flow="notice",
+        run="run_8f4a2c",
+        env=Env.sandbox,
+        turns=1,
+        usage=[used_by_it],
+        cost=Cost(usd=0.0011, rows=[], unpriced=[]),
+    )
+    scope = Scope(tenant.org, Env.sandbox)
+    await calls.meter(sessions, logs_on(store).feeds, scope, "model.spent", spent, ticking.first)
+    async with sessions() as session:
+        used = await usage.get_usage(session, tenant.org, Env.sandbox, this_month)
+        other = await usage.get_usage(session, tenant.org, Env.production, this_month)
+    assert (used.calls, used.minutes, used.messages, used.llm_tokens) == (0, 0.0, 1, 3140)
+    assert used.cost_usd == pytest.approx(0.0011)
+    assert other.messages == 0, "it counts in the env it was spent in"
+    async with sessions.begin() as session:
+        await usage.rebuild_usage_totals(session)
+    async with sessions() as session:
+        rebuilt = await usage.get_usage(session, tenant.org, Env.sandbox, this_month)
+    assert (rebuilt.messages, rebuilt.llm_tokens) == (1, 3140)

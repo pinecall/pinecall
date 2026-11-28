@@ -10,9 +10,12 @@ const RowSchema = z.looseObject({
   cursor: z.number(),
   /** The organization's id, never its slug: `/v1/ops/orgs` names it. */
   org: z.string(),
+  /** Empty on a row that belongs to no agent: what a flow's model spent, which names its app. */
   agent: z.string(),
   /** Empty on a row that belongs to no call. */
   call: z.string(),
+  /** The app whose flow asked a model outside any call; empty on every other row. */
+  app: z.string().default(""),
   type: z.string(),
   at: z.number(),
   minutes: z.number(),

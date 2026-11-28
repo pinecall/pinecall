@@ -45,7 +45,7 @@ export function fold(rows: readonly BoxUsageRow[], measure: Measure): Folded {
   for (const [org, own] of by) {
     const mine = byCall(own);
     bills.push(...mine);
-    orgs.push({ ...total(mine), org, agents: new Set(own.map((row) => row.agent)).size, last: own.reduce((latest, row) => Math.max(latest, row.at), 0) });
+    orgs.push({ ...total(mine), org, agents: new Set(own.filter((row) => row.agent !== "").map((row) => row.agent)).size, last: own.reduce((latest, row) => Math.max(latest, row.at), 0) });
   }
   orgs.sort((one, other) => measured(other, measure) - measured(one, measure) || other.last - one.last);
   return { orgs, all: total(bills), bills };

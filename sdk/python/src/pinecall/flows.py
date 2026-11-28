@@ -242,25 +242,20 @@ class Step:
         text: str,
         schema: type[ModelT] | JsonObject,
         *,
-        agent: type | str,
         instructions: str | None = None,
         model: str | None = None,
     ) -> ModelT | JsonObject:
-        """Have a model read words into an object, outside any call, on the agent's account.
+        """Have a model read words into an object, outside any call: no agent is involved.
 
-        `schema` is a pydantic model (the answer is read into it) or a JSON Schema of an object.
-        Nothing is listed among the calls; the request counts as one written turn. ExtractRefused
-        when nothing read it: no key ran the model, no messages were left, or it answered not.
+        `schema` is a pydantic model (the answer is read into it) or a JSON Schema of an object;
+        `model` is `vendor/model`, unsaid the platform's own. The request counts as one written
+        turn of the org, listed in its usage under the app. ExtractRefused when nothing
+        read it: no key ran the model, no messages were left, or it answered not.
         """
-        cls = _config.agent_named(agent) if isinstance(agent, str) else agent
-        slug = None if cls is None else self._slug_of(cls)
-        if slug is None:
-            named = agent if isinstance(agent, str) else agent.__name__
-            raise DeclarationRefused(f"{self._of.name}: {named} is no agent this process serves")
         shape = (
             schema if isinstance(schema, dict) else cast("JsonObject", schema.model_json_schema())
         )
-        asked: JsonObject = {"agent": slug, "text": text, "schema": shape}
+        asked: JsonObject = {"text": text, "schema": shape}
         if instructions is not None:
             asked["instructions"] = instructions
         if model is not None:

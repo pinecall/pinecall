@@ -13,10 +13,12 @@ maintainer's call, so everything sits under Unreleased until one is cut.
 - **`step.seen(key, { within })`: whether another run passed here already**, marked as it is asked of; a mark of a run
   that failed does not count. **`step.template(…, { retry: { times, every } })`** tries again while what refused the
   send may pass (`transient` in its answer).
-- **`app.agent(Agent)`: an agent the app holds with no line**, for its flows: one they call, text or read with.
-- **`step.extract(text, Schema, { agent, instructions, model })`: a model reads words into an object.** No call is
-  opened and nothing is listed among the calls; the answer is parsed by the zod object, and `ExtractRefused` says what
-  refused it. An address routed to the app (`app` on `POST /v1/numbers`) hands each email to it as `mail.received`.
+- **`app.agent(Agent)`: an agent the app holds with no line**, for its flows: one they call, text or send a template
+  with.
+- **`step.extract(text, Schema, { instructions, model })`: a model reads words into an object.** No agent is involved:
+  `model` is `vendor/model` (unsaid, the platform's own), the request counts as one written turn of the org and what it
+  spent is listed in the org's usage under the app. No call is opened and nothing is listed among the calls; the answer is parsed by the
+  zod object, and `ExtractRefused` says what refused it. An address routed to the app (`app` on `POST /v1/numbers`) hands each email to it as `mail.received`.
 
 ## 0.11.54 — Messenger and Instagram are channels an agent answers; a WhatsApp template from every surface, its words opening the conversation (2026-11-27)
 - **Two channels: `messenger` and `instagram`.** A call's `channel` may be a Facebook Page's Messenger or the Instagram account

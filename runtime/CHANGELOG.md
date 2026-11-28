@@ -12,12 +12,15 @@
   `{local, agent, app?, label?}` makes `<local>.<org>@<domain>` on the platform's mail host, keeps its mailbox for
   the org and routes it (to an app's flows with `app`); `GET` says the domain, and letting it go removes the
   mailbox. The host is the operator's: `PINECALL_MAIL_HOST_URL`, `_KEY`, `PINECALL_MAIL_DOMAIN`, `_SERVER`.
-- **A flow asks a model to read words into an object: the step `extract`.** `{agent, text, schema, instructions?,
-  model?}` asks a model, on the org's own key or one the platform lends, to answer by the JSON Schema of an object; the
-  step ends with `{data}`, or `{data: null, refused, message}`. No call is opened and nothing is listed among the
-  calls: an email a machine wrote is read by a model, not by an agent's conversation. Each request is `model.spent` on
-  the agent's log, counted as one written turn (a message, its tokens, its cost) by the totals and the usage feed
-  (migration 000040).
+- **A flow asks a model to read words into an object: the step `extract`.** `{text, schema, instructions?, model?}`
+  asks a model, on the org's own key or one the platform lends, to answer by the JSON Schema of an object; the step
+  ends with `{data}`, or `{data: null, refused, message}`. No agent is named and no call is opened: an email a machine
+  wrote is read by a model, not by an agent's conversation. Each request is `model.spent`, counted as one written turn
+  (a message, its tokens, its cost) by the totals (migration 000040). It is of no call and of no agent, so no log holds
+  it: `metered_entries` (migration 000043) keeps it, at a position of the logs' own sequence taken under the feed's
+  lock, and the usage feed reads the two by one cursor. A row of `GET /v1/usage` and `/v1/ops/usage` says `app`, the
+  app whose flow asked, with `agent` and `call` empty; the console's Usage lists it under the app, tagged `flows`.
+  `flow_marks` is held to row-level security, which 000042 left out.
 - **An address may be read by an app's flows.** `POST /v1/numbers` with `channel: "email"` takes `app`: each email to
   the address is that app's event `mail.received` (`{to, from, from_name, subject, text, message_id, date}`, read
   whole, a machine's too), and opens no conversation; `GET /v1/numbers` names it (migration 000041).

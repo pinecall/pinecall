@@ -135,7 +135,7 @@ The harness asked a model outside a call's score: a judge tried on finished call
 
 ### `model.spent`
 
-A flow asked a model outside a call: an `extract` step read words into the object a JSON Schema says ([flows.md](../protocol/flows.md)). No call is opened and nothing is listed among the calls; the request is metered as one written turn of a chat is — its `turns` as messages, its LLM rows as tokens, its cost as the month's spend — whether the model answered by the schema or not. Written into the agent's own log, which is the org's.
+A flow asked a model outside a call: an `extract` step read words into the object a JSON Schema says ([flows.md](../protocol/flows.md)). No call is opened and nothing is listed among the calls; the request is metered as one written turn of a chat is — its `turns` as messages, its LLM rows as tokens, its cost as the month's spend — whether the model answered by the schema or not. It is of no call and of no agent, so no log holds it: it is a metered entry of the org's own, counted in the month's totals as it is written and read as a row of the usage feed, which names its `app` (`GET /v1/usage`; [charging-for-it.md](../charging-for-it.md)). Until 2026-11-28 it was written on the log of an agent the step named, and those entries stay there.
 
 | field | type | required | meaning |
 |---|---|---|---|
@@ -143,7 +143,7 @@ A flow asked a model outside a call: an `extract` step read words into the objec
 | `app` | `string` | yes | The app whose flow asked. |
 | `flow` | `string` | yes | The flow. |
 | `run` | `string` | yes | The run whose step it was. |
-| `env` | `Env` | yes | The environment it was asked in, where it counts: the agent's log is both environments'. |
+| `env` | `Env` | yes | The environment it was asked in, where it counts. |
 | `turns` | `integer` | yes | The written turns it counts as, one. |
 | `usage` | `LLMModelUsage[]` | no | What the model's requests used. |
 | `cost` | `Cost` | yes | What they cost at the platform's rates. |

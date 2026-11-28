@@ -41,7 +41,7 @@ from runtime.calls.service.lists import (
     measure_latencies,
     move_logs,
 )
-from runtime.calls.service.metered import keep_lent, sum_spend_by_day
+from runtime.calls.service.metered import keep_lent, meter, sum_spend_by_day
 from runtime.calls.service.openings import (
     dump_declaration,
     keep_opening,
@@ -117,6 +117,7 @@ __all__ = [
     "list_quiet_written",
     "list_taught",
     "measure_latencies",
+    "meter",
     "move_logs",
     "opening_of",
     "read_carried",

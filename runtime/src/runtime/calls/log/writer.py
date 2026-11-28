@@ -24,13 +24,15 @@ logger = logging.getLogger(__name__)
 # The most entries one group carries.
 MOST_IN_A_GROUP = 500
 
-# The only metered types. Usage is a projection of the log, never stored beside it.
+# The only metered types. Usage is a projection of the log, never stored beside it; what is of no call
+# and of no agent has no log, and is a metered entry of its own (`repository.metered`), read with these.
 METERED_TYPES = ("call.summary", "call.score", "evals.spent", "model.spent")
 
 # The types read across every log by position: the usage feed, the callbacks, the codes, and
 # WhatsApp's queue. A position is given at insert, not at commit, so a transaction that writes one
 # of these takes the feed's lock first and holds it to its commit: their positions come in commit
-# order, and a reader whose cursor passed one has seen every one before it.
+# order, and a reader whose cursor passed one has seen every one before it. A metered entry no log
+# holds takes its position from the same sequence, under the same lock.
 FED_TYPES = frozenset(
     {*METERED_TYPES, "code.issued", "code.claimed", "callback.requested", "message.waiting", "message.taken"}
 )

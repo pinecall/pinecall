@@ -161,7 +161,9 @@ def test_a_flows_model_counts_one_message_its_tokens_and_its_cost_and_nothing_el
         ],
         "cost": {"usd": 0.0011, "rows": [], "unpriced": []},
     }
-    used = usage_row(metered(9, "dental", "model.spent", spent)).used
+    row = usage_row(metered(9, "dental", "model.spent", spent))
+    used = row.used
+    assert row.app == "front-desk", "the row names the app whose flow asked: it is of no call"
     assert (used.messages, used.input_tokens, used.output_tokens, used.cost_usd) == (1, 3080, 60, 0.0011)
     assert (used.calls, used.minutes, used.evals, used.simulations) == (0, 0.0, 0, 0)
 

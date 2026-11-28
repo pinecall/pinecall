@@ -43,7 +43,7 @@ says. What each quota counts and when it bites: [limits.md](limits.md).
 ## 3. What an org consumed — the usage feed
 
 `GET /v1/ops/usage?after=&org=&limit=`, or the same as a stream with `Accept: text/event-stream`:
-one row per `call.summary`, `call.score`, `evals.spent` and `model.spent`, each `{cursor, org, agent, call, type, at, minutes,
+one row per `call.summary`, `call.score`, `evals.spent` and `model.spent`, each `{cursor, org, agent, call, app, type, at, minutes,
 messages, input_tokens, output_tokens, characters, judge_calls, evals, simulated, cost_usd, lent,
 caller_cost_usd}` (v1's shape, flat, and four more), and the totals per org, which count `calls`,
 `simulations`, `lent_minutes` and `caller_cost_usd` too. A `call.summary` row's `lent` is the vendors
@@ -54,7 +54,10 @@ simulated caller's own model and voice cost, on the platform's keys, beside the 
 `cost_usd`: the two are what a simulation cost the operator. A
 `call.score` row carries its `evals`, the judges that answered the call on the platform's key (on
 the org's own key, `0`); a `model.spent` row is a flow's `extract` step, a model asked outside a call,
-and carries one `messages`, its tokens and its `cost_usd`, as a written turn does; a `call.summary` row of a
+and carries one `messages`, its tokens and its `cost_usd`, as a written turn does: it is of no call and of no
+agent (`call` and `agent` empty) and names the `app` whose flow asked, which is empty on every other row. It is
+written on no log (`metered_entries`), at a position of the logs' own sequence and under the same lock, so the
+one cursor reads it in its place among the logs' rows. A `call.summary` row of a
 call a simulated caller played says `simulated: true` and counts no minutes, and a layer bills it
 as one simulation; a call an eval run opened and wrote counts no minutes either, and neither does a
 written call (a chat, a written simulation): its row says `minutes: 0`, its turns being the `messages` it spends, and a spoken call's row says `messages: 0`. A `evals.spent`

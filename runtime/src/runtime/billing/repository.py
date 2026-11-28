@@ -39,6 +39,13 @@ select usage_counted(coalesce(jsonb_agg(jsonb_build_object(
 from call_log entry join call_log_head head on head.log = entry.log
 where entry.type in ('call.summary', 'call.score', 'evals.spent', 'model.spent') and head.org is not null
 """)
+# What no log holds (`metered_entries`, migration 000043): counted by its own trigger, with the same fold.
+RECOUNTED_OUTSIDE_LOGS = text("""
+select usage_counted(coalesce(jsonb_agg(jsonb_build_object(
+    'org', entry.org, 'env', entry.env, 'ts', entry.ts,
+    'type', entry.type, 'data', entry.data, 'opened_by', null)), '[]'), 1)
+from metered_entries entry
+""")
 
 
 class UsageTotalRepository(Repository[UsageTotal]):
@@ -60,10 +67,12 @@ class UsageTotalRepository(Repository[UsageTotal]):
         return float((await self.session.execute(statement)).scalar_one())
 
     # One transaction, the table locked: the fold is the triggers' own (migrations/sql/0106), so a
-    # rebuild counts exactly what a write would have (migrations/versions/20261023_000013 is the newest).
+    # rebuild counts exactly what a write would have (migrations/versions/20261023_000013, and 000043
+    # for the metered entries no log holds).
     async def rebuild(self) -> int:
         """Forget every row and count them again from every metered entry; how many rows."""
         await self.session.execute(HELD)
         await self.session.execute(delete(UsageTotal))
         await self.session.execute(RECOUNTED)
+        await self.session.execute(RECOUNTED_OUTSIDE_LOGS)
         return int((await self.session.execute(select(func.count()).select_from(UsageTotal))).scalar_one())

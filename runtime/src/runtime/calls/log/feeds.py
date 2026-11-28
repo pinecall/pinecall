@@ -129,6 +129,13 @@ class Feeds:
         reader = self.metered.subscribe(after=lambda: self._relay.unfollow(USAGE_CHANNEL, self.metered))
         return await self._relay.follow_feed(USAGE_CHANNEL, self.metered, reader)
 
+    # A metered entry no log holds (`service.metered.meter`) wakes them as a log's does: `carry` is the
+    # tap of a log, and this one was written on no log.
+    def tell_metered(self, kind: str) -> None:
+        """Wake the usage's readers on every gateway: a metered entry of no log was written."""
+        told = Entry(seq=0, ts=self._clock(), call=None, agent="", type=kind, ephemeral=True, data={})
+        self._relay.tell(USAGE_CHANNEL, told)
+
     # A change no log holds (a run, a release): its type and ids go to every gateway's readers of
     # the org's feed in that env and are kept nowhere, so a reader asks the endpoint for the rest.
     def announce(self, scope: Scope, kind: str, event: WireModel) -> None:

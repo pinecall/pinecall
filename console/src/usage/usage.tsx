@@ -11,7 +11,7 @@ import { ago, count, dayLabel, percent, utcDay } from "../lib/format";
 import { Icon, type IconName } from "../shell/icons";
 import { PageHead } from "../shell/page-head";
 import { readLimits, readUsage, type Limits, type UsageRow } from "./door";
-import { byAgent, byCall, costliest, lastDays, measured, saidOf, spent, total, type Measure } from "./fold";
+import { byCall, bySpender, costliest, lastDays, measured, saidOf, spent, total, type Measure } from "./fold";
 import { Meters, ShareBar } from "./meters";
 import "../dashboard/dashboard.css";
 import "../configure/configure.css";
@@ -98,7 +98,7 @@ export function UsagePage(): ReactNode {
 
   const bills = useMemo(() => byCall(rows ?? []), [rows]);
   const all = useMemo(() => total(bills), [bills]);
-  const agents = useMemo(() => byAgent(bills, measure), [bills, measure]);
+  const agents = useMemo(() => bySpender(bills, measure), [bills, measure]);
   const dear = useMemo(() => costliest(bills, CALLS_LISTED), [bills]);
   const days = useMemo(() => lastDays(bills, DAYS_DRAWN, Date.now() / 1000), [bills]);
   const points: Point[] = days.map((day) => ({ label: dayLabel(day.name), value: measured(day, measure), detail: measure === "calls" ? spent(day.cost_usd) : `${count(day.calls)} ${day.calls === 1 ? "call" : "calls"}` }));
@@ -143,7 +143,7 @@ export function UsagePage(): ReactNode {
 
         <div className="usg-pair">
           <section className="tst-list usg-tone-accent" aria-label="By agent">
-            <Head icon="agents" title="By agent" about={`Each agent's share of the ${measure === "cost" ? "cost" : measure}.`}>
+            <Head icon="agents" title="By agent" about={`Each agent's share of the ${measure === "cost" ? "cost" : measure}${agents.some((one) => one.flows) ? ", and each app's flows" : ""}.`}>
               {agents.length > 0 && <span className="tst-head-stands">{agents.length}</span>}
             </Head>
             {rows === null && <p className="dash-quiet tst-none">Reading…</p>}
@@ -151,15 +151,18 @@ export function UsagePage(): ReactNode {
             {agents.map((agent) => {
               const share = whole === 0 ? 0 : measured(agent, measure) / whole;
               return (
-                <div key={agent.name} className="tst-row">
+                <div key={`${agent.flows ? "app" : "agent"} ${agent.name}`} className="tst-row">
                   <div className="tst-row-main usg-still">
                     <AvatarOf name={agent.name} size={32} />
                     <span className="tst-row-words">
                       <span className="tst-row-name">
                         <span className="dash-clip">{agent.name}</span>
+                        {agent.flows && <span className="tst-tag">flows</span>}
                       </span>
                       <span className="tst-row-under dash-clip">
-                        {count(agent.calls)} {agent.calls === 1 ? "call" : "calls"}, {agent.minutes.toFixed(1)} min, {spent(agent.cost_usd)}
+                        {agent.flows
+                          ? `${count(agent.messages)} ${agent.messages === 1 ? "text" : "texts"} read by a model, ${spent(agent.cost_usd)}`
+                          : `${count(agent.calls)} ${agent.calls === 1 ? "call" : "calls"}, ${agent.minutes.toFixed(1)} min, ${spent(agent.cost_usd)}`}
                       </span>
                     </span>
                     <span className="usg-side">

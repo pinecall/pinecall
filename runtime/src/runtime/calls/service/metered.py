@@ -1,4 +1,4 @@
-"""The metered feed over every log: a page of what was consumed after a cursor, its totals, and the feed followed."""
+"""The metered feed: what was consumed in every log and outside them, a page after a cursor, its totals, followed."""
 
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
@@ -6,13 +6,16 @@ from dataclasses import dataclass
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from runtime.accounts import service as accounts
+from runtime.actor import Scope
 from runtime.calls.folds.usage import Usage, UsageRow, bill_row, total_by_org, usage_row
 from runtime.calls.log.feeds import Feeds
 from runtime.calls.log.writer import METERED_TYPES
 from runtime.calls.repository.entries import A_PAGE, EntryRepository
 from runtime.calls.repository.facts import FactsRepository
+from runtime.calls.repository.metered import MeteredRepository
 from runtime.calls.repository.spend import SpendRepository
 from runtime.scoping import box_wide
+from runtime.wire.base import WireModel
 
 SUMMARY = "call.summary"
 
@@ -47,10 +50,13 @@ class BoxUsage:
 # counts nothing twice. It moves past every row read, kept or not, so a page filtered to one org
 # still moves. A summary's row carries what its facts keep of it: the vendors its call ran on the
 # box's keys, and its simulated caller's cost. The rows are read on the session given: until 2026-11
-# they were asked of the store, on a second connection.
+# they were asked of the store, on a second connection. The logs' metered entries and the ones no log
+# holds share one sequence of positions: a page of each is read, and the page is the lowest of both.
 async def read_page(session: AsyncSession, *, after: int, limit: int, org: str | None) -> MeteredPage:
     """The metered rows after the cursor, of one org or of every org, each folded and billed."""
-    found = await EntryRepository(session).list_across(METERED_TYPES, after=after, limit=limit)
+    logged = await EntryRepository(session).list_across(METERED_TYPES, after=after, limit=limit)
+    unlogged = await MeteredRepository(session).list_after(after, limit)
+    found = sorted([*logged, *unlogged], key=lambda item: item.position)[:limit]
     read = [usage_row(item) for item in found]
     kept = [row for row in read if org is None or row.org == org]
     return MeteredPage(rows=await _bill(session, kept), next=read[-1].cursor if read else None)
@@ -119,6 +125,21 @@ async def _bill(session: AsyncSession, rows: list[UsageRow]) -> list[UsageRow]:
         else row
         for row in rows
     ]
+
+
+# ── what no log holds ──
+
+
+# What is of no call and of no agent (a flow's model, asked outside a call) has no log to be an entry of.
+# Written in a transaction of its own, which holds the feed's lock for one insert and no longer: the
+# request that spent it may go on for seconds, and may yet fail, and what was spent was spent.
+async def meter(
+    sessions: async_sessionmaker[AsyncSession], feeds: Feeds, scope: Scope, kind: str, spent: WireModel, at: float
+) -> None:
+    """Keep what the org spent outside every log, at the feed's next position, and wake the feed's readers."""
+    async with sessions.begin() as session:
+        await MeteredRepository(session).write(scope.org, scope.env, at, kind, spent.dump())
+    feeds.tell_metered(kind)
 
 
 # ── what the seal keeps and asks of the dollars ──

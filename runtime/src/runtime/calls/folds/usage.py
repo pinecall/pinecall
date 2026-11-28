@@ -72,10 +72,13 @@ class UsageRow:
     used: Usage = field(default_factory=Usage)
     # The vendors a call ran on the box's own key; the gateway keeps them with the call's facts.
     lent: tuple[str, ...] = ()
+    # The app whose flow asked a model outside a call: such a row is of no call, and since 2026-11-28 of no
+    # agent either (it was written on an agent's log before), so this is the one name it goes by.
+    app: str = ""
 
 
 def usage_row(metered: Positioned) -> UsageRow:
-    """What a summary, a score or a try consumed; an entry nobody can read, nothing."""
+    """What a summary, a score, a try or a flow's model consumed; an entry nobody can read, nothing."""
     entry = metered.entry
     row = UsageRow(
         cursor=metered.position,
@@ -100,7 +103,7 @@ def usage_row(metered: Positioned) -> UsageRow:
                 row, used=Usage(judge_calls=data.judge_calls, evals=evals, cost_usd=data.judge_cost_usd or 0.0)
             )
         case ModelSpent():
-            return replace(row, used=_usage_of_a_model(data))
+            return replace(row, app=data.app, used=_usage_of_a_model(data))
         case _:
             return row
 
