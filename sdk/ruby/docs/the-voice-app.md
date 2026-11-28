@@ -104,9 +104,14 @@ already in the journal answers what it came to. What must happen once goes insid
 | `step.text(to, Agent, words, from:, subject:, metadata:, instruction:)` | the agent sends the contact one SMS first, or, to an address, the first email of a thread under `subject:` (its `words` left out, the agent writes it on `instruction:`); a `Flow::Texted` says the call it was said on, or why nothing was sent |
 | `step.template(to, Agent, name, language:, variables:, from:, text:, metadata:)` | the agent sends the contact one WhatsApp template, approved at Meta in `language:`, its body filled by `variables:` in order; `text:`, what it says once filled, opens the contact's conversation as its first turn, with `metadata:`; a `Flow::Templated` says `sent`, `simulated`, `message_id`, `from` and `call`, or `refused` and `message`. In the sandbox it is answered `simulated` and never sent |
 | `step.extract(text, schema, agent:, instructions:, model:)` | a model reads `text` into the JSON Schema of an object `schema` and the step answers with the hash: no call is opened and nothing is listed among the calls; the request is one written turn, on `agent:`'s org's keys or the ones the platform lends. Raises `Flow::ExtractRefused` (`refused`) when no key runs the model, the messages ran out, or it would not answer by the schema |
+| `step.seen(key, within: "30d")` | whether another run of the app passed here with this key already; the first to ask marks it, and a mark of a run that failed does not count |
 | `step.wait_for(event, match:, within:)` | an event sent to the app whose data has what `match` names; nil once `within` passed |
 | `step.run { … }` | your own code, once; what it returned is kept |
 | `step.emit(name, data)` | sends an event to the app |
+
+`step.template(…, tries: [3, "10m"])` tries again while what refused the send may pass (`transient` in its
+answer), sleeping between tries. What the block comes to is kept on the run as what came of it, when it is a
+sentence or a few facts.
 
 ### Rules, a team, and a line that chooses
 

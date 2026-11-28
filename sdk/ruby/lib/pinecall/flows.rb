@@ -18,7 +18,11 @@ module Pinecall
 
     # What a WhatsApp template a flow sent came to. `simulated`: the sandbox, where it is answered and
     # never sent; `refused` names why nothing was sent.
-    Templated = Data.define(:sent, :simulated, :message_id, :from, :call, :refused, :message)
+    # `transient`, with nothing sent: whether asking again later may send it.
+    Templated = Data.define(:sent, :simulated, :message_id, :from, :call, :refused, :message, :transient)
+
+    # What a run keeps of what its block came to: a sentence or a few facts, never an object of the program's.
+    KEPT = [String, Hash, Array, Numeric, TrueClass, FalseClass].freeze
 
     # Where a stretch of a run left it; a failed one says what its function raised.
     Advanced = Data.define(:status, :error)
@@ -87,7 +91,7 @@ module Pinecall
 
     # Run the function against the run's journal, one stretch; end the run when it returns.
     def advance(door, run, slug_of)
-      @body.call(run[:input] || {}, Step.new(door, self, run, slug_of))
+      returned = @body.call(run[:input] || {}, Step.new(door, self, run, slug_of))
     rescue Parked
       Advanced.new(status: "parked", error: nil)
     rescue StepUnwritten
@@ -97,7 +101,7 @@ module Pinecall
       Client::AppWork.end_run(door, run[:id], "failed", error)
       Advanced.new(status: "failed", error:)
     else
-      Client::AppWork.end_run(door, run[:id], "done")
+      Client::AppWork.end_run(door, run[:id], "done", nil, KEPT.any? { |kind| returned.is_a?(kind) } ? returned : nil)
       Advanced.new(status: "done", error: nil)
     end
 
@@ -151,14 +155,28 @@ module Pinecall
       # its body filled by `variables` in order. In the sandbox it is answered `simulated` and never sent.
       # `text`, what the template says once filled, opens the contact's conversation as its first turn,
       # with `metadata`.
-      def template(to, agent, template, language:, variables: nil, from: nil, text: nil, metadata: nil)
+      # `tries`, `[3, "10m"]`, tries again while what refused the send may pass, a sleep between two tries.
+      def template(to, agent, template, language:, variables: nil, from: nil, text: nil, metadata: nil, tries: nil)
         slug = @slug_of.call(agent)
         raise DeclarationRefused, "#{@flow.name}: #{agent} is no agent this process serves" if slug.nil?
 
         asked = { agent: slug, to:, template:, language:, variables:, from:, text:, metadata: }.compact
-        said = waited("template", asked) || {}
-        Templated.new(sent: said[:sent] == true, simulated: said[:simulated] == true, message_id: said[:message_id],
-                      from: said[:from], call: said[:call], refused: said[:refused], message: said[:message])
+        times, every = tries || [1, nil]
+        tried = 1
+        loop do
+          sent = templated_of(waited("template", asked) || {})
+          return sent if sent.sent || !sent.transient || tried >= times
+
+          tried += 1
+          sleep(every)
+        end
+      end
+
+      # Whether another run of the app passed here with this key already; the first to ask marks it. A mark
+      # counts for `within` ("30d"), and only while its run did not fail.
+      def seen(key, within: nil)
+        asked = { key:, within_s: within && Flow.seconds_of(within) }.compact
+        (waited("seen", asked) || {})[:seen] == true
       end
 
       # Have a model read words into an object, outside any call, on the agent's account: `schema` is a JSON
@@ -199,6 +217,12 @@ module Pinecall
       end
 
       private
+
+      def templated_of(said)
+        Templated.new(sent: said[:sent] == true, simulated: said[:simulated] == true, message_id: said[:message_id],
+                      from: said[:from], call: said[:call], refused: said[:refused], message: said[:message],
+                      transient: said[:transient] == true)
+      end
 
       def written(kind)
         @seq += 1

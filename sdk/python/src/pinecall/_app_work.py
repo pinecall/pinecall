@@ -12,7 +12,7 @@ from pinecall.client import detail_of
 from pinecall.errors import PinecallError
 from pinecall.wire._names import Env, JsonObject
 
-StepKind = Literal["sleep", "call", "wait", "run", "emit", "text", "template", "extract"]
+StepKind = Literal["sleep", "call", "wait", "run", "emit", "text", "template", "extract", "seen"]
 
 
 @dataclass(frozen=True)
@@ -151,10 +151,19 @@ async def runs_of(door: AppDoor, flow: str, status: str) -> list[KeptRun]:
 
 
 async def end_run(
-    door: AppDoor, run: str, status: Literal["done", "failed"], error: str | None = None
+    door: AppDoor,
+    run: str,
+    status: Literal["done", "failed"],
+    error: str | None = None,
+    *,
+    result: object = None,
 ) -> None:
-    """The flow returned or raised."""
-    body: JsonObject = {"status": status} if error is None else {"status": status, "error": error}
+    """The flow returned or raised; what it returned is kept on the run."""
+    body: dict[str, object] = (
+        {"status": status} if error is None else {"status": status, "error": error}
+    )
+    if result is not None:
+        body["result"] = result
     await _asked(door, "POST", f"/runs/{quote(run, safe='')}/end", body)
 
 

@@ -27,6 +27,8 @@ class KeptApp:
         # What a text step is answered: it is over as it is written.
         self.texted: object = {"sent": True, "call": "call_text", "from": "+14155550134"}
         self.templated: object = {"sent": True, "simulated": True, "message_id": None, "from": None}
+        # The keys runs marked, each with the run that holds it.
+        self.marks: dict[str, str] = {}
         self.extracted: object = {"data": {"phone": "+541131258777", "name": "Soledad"}}
         self.staged = 202
         self.down: str | None = None
@@ -105,6 +107,8 @@ class KeptApp:
             return web.json_response(copy.deepcopy(held))
         if parts[2] == "end":
             held["status"] = body["status"]
+            if "result" in body:
+                held["result"] = body["result"]
         if parts[2] == "cancel":
             held["status"] = "cancelled"
         if parts[2] == "steps":
@@ -127,6 +131,15 @@ class KeptApp:
             step["over"], step["result"] = True, self.templated
         elif kind == "extract":
             step["over"], step["result"] = True, self.extracted
+        elif kind == "seen":
+            key = str(cast("dict[str, object]", step["asked"])["key"])
+            holder = self.marks.get(key)
+            stands = (
+                holder not in (None, run["id"]) and self.runs[str(holder)]["status"] != "failed"
+            )
+            if not stands:
+                self.marks[key] = str(run["id"])
+            step["over"], step["result"] = True, {"seen": stands, "at": None}
         else:
             run["status"] = WAITS[kind]
         if kind == "emit":

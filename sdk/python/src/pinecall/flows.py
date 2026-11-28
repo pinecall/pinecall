@@ -2,17 +2,17 @@
 
 import inspect
 import re
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Literal, TypeVar, cast
+from typing import TypeVar, cast
 
 import httpx
 from pydantic import BaseModel
 
 from pinecall import _app_work, _config
 from pinecall._app_work import AppDoor, KeptRun, StepKind
-from pinecall._step_answers import Called, ExtractRefused, Templated, Texted
+from pinecall._step_answers import Called, ExtractRefused, Templated, Texted, templated_of
 from pinecall.errors import DeclarationRefused, PinecallError
 from pinecall.wire._names import JsonObject
 
@@ -41,6 +41,10 @@ class FlowChanged(PinecallError):
 
 class _Parked(Exception):
     pass
+
+
+parked = _Parked
+"""What a step raises to leave its function where the run waits; the run's mover catches it."""
 
 
 @dataclass
@@ -100,33 +104,6 @@ def seconds_of(how_long: str) -> int:
             f'"{how_long}" is no length of time: a number and s, m, h or d, like 2h'
         )
     return int(found[1]) * SECONDS[found[2]]
-
-
-async def started(door: AppDoor, of: Flow, key: str, given: Mapping[str, object]) -> KeptRun:
-    """Start a run of the flow; the same key is the same run."""
-    return await _app_work.start_run(door, of.name, key, given)
-
-
-async def cancelled(door: AppDoor, of: Flow, event: str, data: JsonObject) -> int:
-    """Cancel the flow's waiting runs an event names; how many."""
-    asking = [when for named, when in of.cancels if named == event]
-    if not asking:
-        return 0
-    stopped = 0
-    for status in WAITING:
-        for run in await _app_work.runs_of(door, of.name, status):
-            if any(when(data, run.input) for when in asking):
-                await _app_work.cancel_run(door, run.id)
-                stopped += 1
-    return stopped
-
-
-@dataclass(frozen=True)
-class Advanced:
-    """Where a stretch of a run left it; a failed one says what its function raised."""
-
-    status: Literal["parked", "done", "failed"]
-    error: str | None = None
 
 
 SlugOf = Callable[[type], str | None]
@@ -228,12 +205,14 @@ class Step:
         from_: str | None = None,
         text: str | None = None,
         metadata: JsonObject | None = None,
+        retry: tuple[int, str] | None = None,
     ) -> Templated:
         """Have an agent, its class or its slug, send a contact one WhatsApp template.
 
         `language` is Meta's code of the one it was approved in, `variables` fill its body in order.
         `text`, what the template says once filled, opens the contact's conversation as its first
-        turn, with `metadata`. In the sandbox it is answered `simulated` and never sent.
+        turn, with `metadata`. In the sandbox it is answered `simulated` and never sent. `retry`,
+        `(3, "10m")`, tries again while what refused the send may pass, sleeping between tries.
         """
         cls = _config.agent_named(agent) if isinstance(agent, str) else agent
         slug = None if cls is None else self._slug_of(cls)
@@ -249,14 +228,14 @@ class Step:
             asked["text"] = text
         if metadata is not None:
             asked["metadata"] = metadata
-        said = cast("JsonObject", await self._waited("template", asked) or {})
-        known = {name: said.get(name) for name in ("message_id", "call", "refused", "message")}
-        return Templated(
-            sent=bool(said.get("sent")),
-            simulated=bool(said.get("simulated")),
-            from_=cast("str | None", said.get("from")),
-            **cast("dict[str, str | None]", known),
-        )
+        tries, every = retry or (1, "")
+        sent = templated_of(cast("JsonObject", await self._waited("template", asked) or {}))
+        tried = 1
+        while not sent.sent and sent.transient and tried < tries:
+            await self.sleep(every)
+            sent = templated_of(cast("JsonObject", await self._waited("template", asked) or {}))
+            tried += 1
+        return sent
 
     async def extract(
         self,
@@ -305,6 +284,17 @@ class Step:
             until = datetime.now(UTC) + timedelta(seconds=seconds_of(within))
             asked["until"] = until.isoformat()
         return cast("JsonObject | None", await self._waited("wait", asked))
+
+    async def seen(self, key: str, *, within: str | None = None) -> bool:
+        """Whether another run of the app passed here with this key; the first to ask marks it.
+
+        A mark counts for `within` (`"30d"`), and only while its run did not fail.
+        """
+        asked: JsonObject = {"key": key}
+        if within is not None:
+            asked["within_s"] = seconds_of(within)
+        said = cast("JsonObject", await self._waited("seen", asked) or {})
+        return said.get("seen") is True
 
     async def run(self, effect: Callable[[], _T | Awaitable[_T]]) -> _T:
         """Run something once: what it returned is kept, and read back instead of run again."""
@@ -361,19 +351,3 @@ class Step:
             return await writing
         except (PinecallError, OSError, httpx.HTTPError) as failed:
             raise StepUnwritten(str(failed)) from failed
-
-
-async def advance(door: AppDoor, of: Flow, run: KeptRun, slug_of: SlugOf) -> Advanced:
-    """Run the flow's function against its journal, one stretch; end the run when it returns."""
-    try:
-        await of.body(run.input, Step(door, of, run, slug_of))
-    except _Parked:
-        return Advanced("parked")
-    except StepUnwritten:
-        raise
-    except Exception as thrown:  # noqa: BLE001 - a flow that raises ends its run, never the process
-        error = f"{type(thrown).__name__}: {thrown}"
-        await _app_work.end_run(door, run.id, "failed", error)
-        return Advanced("failed", error)
-    await _app_work.end_run(door, run.id, "done")
-    return Advanced("done")

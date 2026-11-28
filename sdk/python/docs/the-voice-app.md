@@ -163,8 +163,13 @@ outlives a deploy, a crash and a night with nothing running.
 | `await step.template(to, Agent, name, language=, variables=, from_=, text=, metadata=)` | the agent sends the contact one WhatsApp template, approved at Meta in `language`, its body filled by `variables` in order; `text`, what it says once filled, opens the contact's conversation as its first turn, with `metadata`; the step answers at once: `Templated(sent, simulated, message_id, from_, call)`, or `refused` and `message`. In the sandbox it is answered `simulated` and never sent |
 | `await step.extract(text, Schema, agent=, instructions=, model=)` | a model reads `text` into the pydantic model `Schema` (or a JSON Schema of an object, answered as a dict): no call is opened and nothing is listed among the calls; the request is one written turn, on `agent`'s org's keys or the ones the platform lends. Raises `ExtractRefused` (`refused`) when no key runs the model, the messages ran out, or it would not answer by the schema |
 | `await step.wait_for(event, match=, within=)` | waits for an event sent to the app whose data has what `match` names; its data, or `None` once `within` passed |
+| `await step.seen(key, within="30d")` | whether another run of the app passed here with this key already; the first to ask marks it, and a mark of a run that failed does not count |
 | `await step.run(effect)` | runs your own code once and keeps what it returned |
 | `await step.emit(name, data)` | sends an event to the app |
+
+`step.template(…, retry=(3, "10m"))` tries again while what refused the send may pass (`transient` in its
+answer), sleeping between tries. What the function returns is kept on the run as what came of it: a sentence,
+or a few facts.
 
 Each time a run is woken its function is called again from the top, and every step already in the
 journal answers what it came to without doing it again. What must happen once goes inside

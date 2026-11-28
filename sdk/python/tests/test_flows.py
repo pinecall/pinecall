@@ -5,15 +5,8 @@ from pydantic import BaseModel
 
 from pinecall import Agent, Called, DeclarationRefused, Step, Templated, Texted, _config, flow
 from pinecall._app_work import AppDoor
-from pinecall.flows import (
-    ExtractRefused,
-    FlowChanged,
-    StepUnwritten,
-    advance,
-    cancelled,
-    seconds_of,
-    started,
-)
+from pinecall._flow_runs import advance, cancelled, started
+from pinecall.flows import ExtractRefused, FlowChanged, StepUnwritten, seconds_of
 from pinecall.wire._names import JsonObject
 from tests.fakes.kept import KeptApp
 

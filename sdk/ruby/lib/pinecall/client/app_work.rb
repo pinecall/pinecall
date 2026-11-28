@@ -30,7 +30,7 @@ module Pinecall
       end
 
       # The flow returned or raised.
-      def end_run(door, run, status, error = nil) = asked(door, :post, "/runs/#{escaped(run)}/end", { status:, error: }.compact)
+      def end_run(door, run, status, error = nil, result = nil) = asked(door, :post, "/runs/#{escaped(run)}/end", { status:, error:, result: }.compact)
 
       # Stop a run where it stands.
       def cancel_run(door, run) = asked(door, :post, "/runs/#{escaped(run)}/cancel", {})

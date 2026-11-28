@@ -8,10 +8,10 @@ import httpx
 
 from pinecall import _app_work
 from pinecall._app_work import AppDoor
+from pinecall._flow_runs import advance, cancelled, started
 from pinecall._handoff import PASSED
 from pinecall.app import VoiceApp
 from pinecall.errors import PinecallError
-from pinecall.flows import advance, cancelled, started
 from pinecall.wire._names import JsonObject
 from pinecall.wire.frames import Entry
 

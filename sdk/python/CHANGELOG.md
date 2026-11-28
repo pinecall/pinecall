@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **`step.seen(key, within="30d")`: whether another run passed here already**, marked as it is asked of; a mark of
+  a run that failed does not count. **What a flow's function returns is kept on its run**, as what came of it.
+  **`step.template(…, retry=(3, "10m"))`** tries again while what refused the send may pass (`Templated.transient`).
 - **`app.agent(Agent)`: an agent the app holds with no line**, for its flows: one they call, text or read with.
 - **`await step.extract(text, Schema, agent=..., instructions=..., model=...)`: a model reads words into an object.**
   No call is opened; the answer is read into the pydantic model, and `ExtractRefused` says what refused it.

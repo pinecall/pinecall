@@ -21,6 +21,7 @@ class KeptApp
     @texted = { sent: true, call: "call_text", from: "+14155550134" }
     @templated = { sent: true, simulated: true, message_id: nil, from: nil }
     @extracted = { data: { phone: "+541131258777", name: "Soledad" } }
+    @marks = {}
     @staged = 202
     @down = nil
     @server = TCPServer.new("127.0.0.1", 0)
@@ -91,7 +92,7 @@ class KeptApp
     return [200, deep(run)] if parts.length == 2
 
     case parts[2]
-    when "end" then run[:status] = body[:status]
+    when "end" then run.merge!({ status: body[:status], result: body[:result] }.compact)
     when "cancel" then run[:status] = "cancelled"
     when "steps"
       return [503, { detail: @down }] unless @down.nil?
@@ -129,6 +130,11 @@ class KeptApp
       step.merge!(over: true, result: @templated)
     elsif kind == "extract"
       step.merge!(over: true, result: @extracted)
+    elsif kind == "seen"
+      holder = @marks[step[:asked][:key]]
+      stands = !holder.nil? && holder != run[:id] && @runs[holder][:status] != "failed"
+      @marks[step[:asked][:key]] = run[:id] unless stands
+      step.merge!(over: true, result: { seen: stands, at: nil })
     else
       run[:status] = WAITS.fetch(kind)
     end

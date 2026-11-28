@@ -106,6 +106,33 @@ class FlowsTest < Minitest::Test
     assert_equal "Forbidden", Pinecall::Flow::ExtractRefused.new("Forbidden", "x").refused
   end
 
+  def test_a_template_is_tried_again_while_what_refused_it_may_pass_and_the_run_keeps_what_it_returned
+    remind = Pinecall.flow("remind-visit") do |visit, step|
+      step.template(visit[:phone], Reminder, "visit_reminder", language: "en_US", tries: [3, "10m"]).sent ? "written to" : "nothing left"
+    end
+    @kept.templated = { sent: false, refused: "Conflict", message: "nobody holds the agent", transient: true }
+
+    assert_equal "parked", remind.advance(@door, remind.started(@door, "visit-7", { phone: "+59899000001" }), SLUG_OF).status
+    assert_equal %w[template sleep], @kept.runs["run_1"][:steps].map { |step| step[:kind] }
+    @kept.templated = { sent: false, refused: "UpstreamError", message: "not on WhatsApp", transient: false }
+    @kept.wake("run_1", nil)
+    assert_equal "done", remind.advance(@door, remind.started(@door, "visit-7", {}), SLUG_OF).status
+    assert_equal [%w[template sleep template], "nothing left"], [@kept.runs["run_1"][:steps].map { |step| step[:kind] }, @kept.runs["run_1"][:result]]
+  end
+
+  def test_a_key_is_seen_once_another_run_that_stands_marked_it
+    answers = []
+    notice = Pinecall.flow("notice") { |lead, step| answers << step.seen("#{lead[:phone]} DAP5899325", within: "30d") }
+    runs = %w[mail-1 mail-2 mail-3].map { |key| notice.started(@door, key, { phone: "+5491131258777" }) }
+
+    runs.first(2).each { |run| notice.advance(@door, run, SLUG_OF) }
+    @kept.runs[runs.first[:id]][:status] = "failed"
+    notice.advance(@door, runs.last, SLUG_OF)
+
+    assert_equal [false, true, false], answers
+    assert_equal({ key: "+5491131258777 DAP5899325", within_s: 2_592_000 }, @kept.runs[runs[1][:id]][:steps].first[:asked])
+  end
+
   def test_a_template_step_sends_as_the_agents_slug_and_reads_the_sandboxs_answer_and_metas_id
     sent = []
     remind = Pinecall.flow("remind-visit") do |visit, step|

@@ -5,6 +5,10 @@ Every change a person using this gem would notice. The format is
 maintainer's call.
 
 ## [Unreleased]
+- **`step.seen(key, within: "30d")`: whether another run passed here already**, marked as it is asked of; a mark of
+  a run that failed does not count. **What a flow's block comes to is kept on its run** when it is a sentence or a
+  few facts. **`step.template(…, tries: [3, "10m"])`** tries again while what refused the send may pass
+  (`Templated#transient`).
 - **`app.agent(Agent)`: an agent the app holds with no line**, for its flows: one they call, text or read with.
 - **`step.extract(text, schema, agent:, instructions:, model:)`: a model reads words into an object.** No call is
   opened; `Flow::ExtractRefused` says what refused it.
