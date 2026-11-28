@@ -32,6 +32,7 @@ export interface Working {
 export async function flowsHeard(working: Working, name: string, data: Record<string, unknown>, key: string): Promise<void> {
   const { app, door, report } = working;
   for (const flow of app.startedBy(name)) {
+    if (flow.starts !== undefined && !flow.starts(data)) continue;
     await started(door, flow, key, data).catch((failed: Error) => report(`${flow.name} was not started by ${name}: ${failed.message}`));
   }
   for (const flow of app.flows()) {

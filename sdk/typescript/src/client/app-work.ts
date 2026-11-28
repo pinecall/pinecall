@@ -22,7 +22,7 @@ export interface OwedEvent {
 /** One step of a run's journal; `result` is what it came to once `over`. */
 export interface JournalStep {
   seq: number;
-  kind: "sleep" | "call" | "wait" | "run" | "emit" | "text" | "template" | "extract";
+  kind: "sleep" | "call" | "wait" | "run" | "emit" | "text" | "template" | "extract" | "seen";
   asked: Record<string, unknown>;
   over: boolean;
   result: unknown;
@@ -34,6 +34,10 @@ export interface KeptRun {
   flow: string;
   input: Record<string, unknown>;
   status: string;
+  /** When the run started, as the gateway's clock said it. */
+  started_at?: string;
+  /** What its function returned, once it is over. */
+  result?: unknown;
   steps: JournalStep[];
 }
 
@@ -79,7 +83,8 @@ export const runsOf = async (door: AppDoor, flow: string, status: string): Promi
   (await asked<{ runs: KeptRun[] }>(door, "GET", `/runs?flow=${encodeURIComponent(flow)}&status=${encodeURIComponent(status)}`)).runs;
 
 /** The flow returned or threw. */
-export const endRun = (door: AppDoor, run: string, status: "done" | "failed", error?: string): Promise<KeptRun> => asked(door, "POST", `/runs/${encodeURIComponent(run)}/end`, { status, ...(error === undefined ? {} : { error }) });
+export const endRun = (door: AppDoor, run: string, status: "done" | "failed", error?: string, result?: unknown): Promise<KeptRun> =>
+  asked(door, "POST", `/runs/${encodeURIComponent(run)}/end`, { status, ...(error === undefined ? {} : { error }), ...(result === undefined ? {} : { result }) });
 
 /** Stop a run where it stands. */
 export const cancelRun = (door: AppDoor, run: string): Promise<KeptRun> => asked(door, "POST", `/runs/${encodeURIComponent(run)}/cancel`);

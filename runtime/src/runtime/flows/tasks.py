@@ -2,7 +2,7 @@
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from runtime.flows import service
+from runtime.flows.service import runs
 from runtime.kit.loops import loop, survive
 
 # A run wakes within this of its hour, and hears of its call's end within it.
@@ -18,7 +18,7 @@ async def wake_runs(sessions: async_sessionmaker[AsyncSession]) -> None:
     """One pass: the runs whose sleep or wait is over woken, then the runs whose call ended."""
     with survive("the waking of the runs whose sleep or wait is over"):
         async with sessions.begin() as session:
-            await service.wake_due(session)
+            await runs.wake_due(session)
     with survive("the waking of the runs whose call ended"):
         async with sessions.begin() as session:
-            await service.wake_called(session)
+            await runs.wake_called(session)

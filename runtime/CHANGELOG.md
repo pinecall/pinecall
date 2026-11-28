@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- **A run keeps what its function returned, and a flow asks whether a run passed here already.** `POST
+  /v1/apps/{app}/runs/{run}/end` takes `result` (16 KB of JSON at most), kept on the run and answered by the list:
+  what came of each run, said by the flow itself. The step `seen` `{key, within_s?}` marks a key of the app's own
+  words for the run and answers `{seen, at}`: whether another run that did not fail or was not cancelled holds it
+  within that time, decided in one statement (`flow_marks`, migration 000042). A `template` step nothing was sent by
+  says `transient`: whether asking again later may send it. `flows/service.py` became a package (`moves`, `runs`,
+  `steps`) at the ceiling of a module.
 - **An agent gets an address of the platform's own domain, as a number is bought.** `POST /v1/numbers/address`
   `{local, agent, app?, label?}` makes `<local>.<org>@<domain>` on the platform's mail host, keeps its mailbox for
   the org and routes it (to an app's flows with `app`); `GET` says the domain, and letting it go removes the

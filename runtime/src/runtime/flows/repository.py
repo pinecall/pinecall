@@ -4,13 +4,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Select, select, update
+from sqlalchemy import Select, exists, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from runtime.actor import Scope
 from runtime.calls.models import CallFact
 from runtime.enums import PARKED, RunStatus
-from runtime.flows.models import AppEvent, FlowRun, FlowStep
+from runtime.flows.models import AppEvent, FlowMark, FlowRun, FlowStep
 from runtime.kit.repository import Repository
 from runtime.kit.text import JsonObject
 
@@ -192,3 +192,34 @@ class StepRepository(Repository[FlowStep]):
         """The run's step that is not over, or None."""
         statement = self.statement().where(FlowStep.run == run, FlowStep.result.is_(None)).order_by(FlowStep.seq)
         return await self.one_or_none(statement.limit(1))
+
+
+class MarkRepository(Repository[FlowMark]):
+    """The keys an app's runs marked."""
+
+    model = FlowMark
+
+    # One statement, so two runs that ask of the same key at once cannot both be told nobody passed: the
+    # row is written or taken over only where no run that still stands holds it within the time asked.
+    async def take(self, app: App, key: str, run: str, since: datetime | None, at: datetime) -> datetime | None:
+        """Mark the key for the run; when another run that did not fail holds it since `since`, since when."""
+        gone = ~exists().where(
+            FlowRun.id == FlowMark.run, FlowRun.status.notin_((RunStatus.failed, RunStatus.cancelled))
+        )
+        free = [FlowMark.run == run, gone, *([] if since is None else [FlowMark.marked_at < since])]
+        marked = (
+            insert(FlowMark)
+            .values(org=app.scope.org, env=app.scope.env, app=app.name, key=key, run=run, marked_at=at)
+            .on_conflict_do_update(
+                index_elements=[FlowMark.org, FlowMark.env, FlowMark.app, FlowMark.key],
+                set_={"run": run, "marked_at": at},
+                where=or_(*free),
+            )
+            .returning(FlowMark.run)
+        )
+        if (await self.session.execute(marked)).scalar_one_or_none() is not None:
+            return None
+        held = select(FlowMark.marked_at).where(
+            FlowMark.org == app.scope.org, FlowMark.env == app.scope.env, FlowMark.app == app.name, FlowMark.key == key
+        )
+        return (await self.session.execute(held)).scalar_one()

@@ -6,6 +6,13 @@ All notable changes to `@pinecall/agents`, the package a tenant writes an agent 
 maintainer's call, so everything sits under Unreleased until one is cut.
 
 ## Unreleased
+- **`app.onMail(name, [filter], (mail, step) => …)`: a flow an email starts, with the email typed.** `mail.subject`,
+  `mail.text`, `mail.from`, `mail.olderThan("24h")`; a filter (`from`, `to`, `subject`) takes some emails only.
+- **What a flow's function returns is kept on its run**, as what came of it; the function's third argument is its
+  run (`id`, `startedAt`). `flow(…).when(test)` starts a run only for the entries the test takes.
+- **`step.seen(key, { within })`: whether another run passed here already**, marked as it is asked of; a mark of a run
+  that failed does not count. **`step.template(…, { retry: { times, every } })`** tries again while what refused the
+  send may pass (`transient` in its answer).
 - **`app.agent(Agent)`: an agent the app holds with no line**, for its flows: one they call, text or read with.
 - **`step.extract(text, Schema, { agent, instructions, model })`: a model reads words into an object.** No call is
   opened and nothing is listed among the calls; the answer is parsed by the zod object, and `ExtractRefused` says what

@@ -38,7 +38,7 @@ At most 50 of each per answer.
 | `GET /v1/apps/{app}/runs[?flow=&status=]` (`app` · `calls`) | the app's runs, newest first, 200 at most, without their journals |
 | `GET /v1/apps/{app}/runs/{run}` (`app` · `calls`) | one run with its journal |
 | `POST /v1/apps/{app}/runs/{run}/steps` (`app`) | the run's next step (below) |
-| `POST /v1/apps/{app}/runs/{run}/end` (`app`) | `{status: "done" \| "failed", error?}`: the function returned, or threw |
+| `POST /v1/apps/{app}/runs/{run}/end` (`app`) | `{status: "done" \| "failed", error?, result?}`: the function returned, or threw. `result` is what it returned (a sentence, a few facts; 16 KB of JSON at most), kept on the run and read on the list: what came of each run without opening its journal |
 | `POST /v1/apps/{app}/runs/{run}/cancel` (`app`) | stop the run where it stands; one that is over stays as it ended |
 
 A run reads `{id, flow, input, status, wake_at, waits_for, call, error, started_at, moved_at, steps}`.
@@ -70,6 +70,7 @@ since the function changed under its run. Only a `ready` run takes a new step.
 | `text` | `{agent, to, text?, from?, subject?, metadata?, instruction?}` | sends the contact one SMS, or an address the first email of a thread, as `POST /v1/agents/{agent}/text` does, after the same guards ([numbers.md](numbers.md), "SMS"; [email.md](email.md), "The agent writes first"); over as it is written |
 | `extract` | `{agent, text, schema, instructions?, model?}` | asks a model to read `text` (12000 characters at most) into the object `schema` says (a JSON Schema of `type: object` with its `properties`), told `instructions` beside it, on `model` (`vendor/model`; unsaid, the platform's own for a written turn) and on the org's own key for its vendor or one the platform lends (`lends`); no call is opened. The request is metered on the agent's log as `model.spent`: one written turn, held to the org's `messages`, its tokens and its cost counted; over as it is answered |
 | `template` | `{agent, to, template, language, variables?, from?, text?, metadata?}` | sends the contact one WhatsApp template as `POST /v1/agents/{agent}/template` does ([whatsapp.md](whatsapp.md), "The agent writes first"): with `text`, its words open the contact's conversation; in the sandbox it is answered and never sent; over as it is answered |
+| `seen` | `{key, within_s?}` | asks whether another run of the app marked `key` (the app's own words: a contact and what it was about, an order's number; 300 characters at most), and marks it for this run when none did, in one statement: of two runs that ask at once, one is told nobody passed. A mark counts for `within_s` seconds (unsaid, for as long as its run is kept), and only while its run did not fail and was not cancelled: what a run marked and then could not do is free for the next; over as it is answered |
 
 Each step reads back as `{seq, kind, asked, over, result}`. A `sleep` ends with `null`, a `wait`
 with the event's data, a `call` with `{answered, reason, call}`: `reason` is the call's end reason,
@@ -79,7 +80,11 @@ written at once with the run still `ready`, so the function reads which guard an
 ends with `{sent: true, call, from}`, the conversation it was said on, or `{sent: false, refused,
 message}` the same way: a guard, a contact who stopped the messages, nobody holding the agent. A
 `template` ends with `{sent: true, simulated, message_id, from, call}` (`simulated: true` and no `message_id` in the
-sandbox, where Meta is not asked; `call` is the conversation its `text` opened), or `{sent: false, refused, message}`. An
+sandbox, where Meta is not asked; `call` is the conversation its `text` opened), or `{sent: false, refused, message,
+transient}`: `transient` is true when asking again later may send it (nobody held the agent yet, a limit of the moment,
+the box short of something, Meta not answering) and false when the message itself was refused (a number that is not on
+WhatsApp, a template Meta does not have, a contact who asked for no more). A `seen` ends with `{seen, at}`: whether
+another run holds the key, and since when. An
 `extract` ends with `{data}`, the object the model gave, or `{data: null, refused, message}`: a model no key may run, the
 org's messages used up, or a model that would not answer by the schema. The
 call's metadata carries `flow_run`, the run that placed it. Cancelling a run does not end a call it

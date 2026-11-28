@@ -42,6 +42,8 @@ export interface Templated {
   call?: string;
   refused?: string;
   message?: string;
+  /** With `sent: false`: true when asking again later may send it (nobody held the agent yet, a limit of the moment, Meta not answering); false when Meta refused the message itself. */
+  transient?: boolean;
 }
 
 /** What a template is sent with: the language it was approved in, and what fills its body. */
@@ -56,6 +58,8 @@ export interface TemplateOptions {
   text?: string;
   /** What that conversation's call.started carries, as a text's does. */
   metadata?: Data;
+  /** Try again when nothing was sent for a reason that may pass: `{ times: 3, every: "10m" }` is three tries, ten minutes apart. What comes back is the last try's answer. */
+  retry?: { times: number; every: string };
 }
 
 /** A schema the answer is read by: a zod object, or anything that parses. */
@@ -130,18 +134,31 @@ export interface Step {
   extract<T extends Data>(text: string, schema: Parses<T> | Data, options: ExtractOptions): Promise<T>;
   /** Wait for an event of the app whose data has what `match` names, for `within` at most; null when it gave up. */
   waitFor(event: string, options?: { match?: Data; within?: string }): Promise<Data | null>;
+  /**
+   * Whether another run of the app passed here with this key already: `if (await step.seen(`${phone} ${property}`, { within: "30d" })) return "written to already"`.
+   * The first run to ask marks the key and is told false. A mark of a run that failed or was cancelled does not count.
+   */
+  seen(key: string, options?: { within?: string }): Promise<boolean>;
   /** Run something once: what it returned is kept, and read back instead of run again. */
   run<T>(effect: () => T | Promise<T>): Promise<T>;
   /** Send an event to the app. */
   emit(name: string, data?: Data): Promise<void>;
 }
 
-/** The body of a flow: what started it, and its steps. */
-export type FlowBody = (input: Data, step: Step) => unknown;
+/** What a flow's function is told of its own run: its id, and when it started (the same on every wake, where the clock is not). */
+export interface RunFacts {
+  id: string;
+  startedAt: Date;
+}
+
+/** The body of a flow: what started it, its steps, and its run. What it returns is kept on the run as what came of it: a sentence, or a few facts. */
+export type FlowBody = (input: Data, step: Step, run: RunFacts) => unknown;
 
 /** A flow by its name, which is how the gateway knows its runs. */
 export class Flow {
   readonly cancels: { event: string; when: (event: Data, input: Data) => boolean }[] = [];
+  /** What an entry must pass to start a run; unset, every entry `app.on` gave the flow starts one. */
+  starts: ((entry: Data) => boolean) | undefined;
 
   constructor(
     readonly name: string,
@@ -153,9 +170,17 @@ export class Flow {
     this.cancels.push({ event, when });
     return this;
   }
+
+  /** Start a run only for the entries `test` says yes to: `app.on("order.placed", review.when((order) => order.total > 500))`. */
+  when(test: (entry: Data) => boolean): this {
+    this.starts = test;
+    return this;
+  }
 }
 
 const A_NAME = /^[a-z0-9][a-z0-9-]*$/;
+// What a run's result may weigh, as the gateway keeps it; under its 16,384 so a few bytes of escaping fit.
+const MOST_KEPT = 16000;
 const A_WHILE = /^(\d+)(s|m|h|d)$/;
 const SECONDS = { s: 1, m: 60, h: 3600, d: 86400 } as const;
 // What a run still waiting is in: the ones an event may cancel.
@@ -222,6 +247,13 @@ export async function cancelled(door: AppDoor, of: Flow, event: string, data: Da
   return stopped;
 }
 
+// What a run keeps of what its function returned: JSON, and small. One too large to keep says so in its place.
+function keepable(returned: unknown): unknown {
+  const written = returned === undefined ? undefined : JSON.stringify(returned);
+  if (written === undefined) return undefined;
+  return written.length > MOST_KEPT ? "what the flow returned was over 16 KB and was not kept" : (JSON.parse(written) as unknown);
+}
+
 /** Where a stretch of a run left it; a failed one says what its function threw. */
 export type Advanced = { status: "parked" | "done" } | { status: "failed"; error: string };
 
@@ -240,7 +272,7 @@ export async function advance(door: AppDoor, of: Flow, run: KeptRun, slugOf: (ag
     return before;
   };
   // A step that waits: written, and the function left there unless the gateway answered it at once.
-  const waited = async (kind: "sleep" | "wait" | "call" | "text" | "template" | "extract", asked: Data): Promise<unknown> => {
+  const waited = async (kind: "sleep" | "wait" | "call" | "text" | "template" | "extract" | "seen", asked: Data): Promise<unknown> => {
     const before = written(kind);
     if (before?.over === true) return before.result;
     if (before !== undefined) throw new Parked();
@@ -248,8 +280,9 @@ export async function advance(door: AppDoor, of: Flow, run: KeptRun, slugOf: (ag
     if (after.status !== "ready") throw new Parked();
     return (await kept(readRun(door, run.id))).steps.find((step) => step.seq === seq)?.result;
   };
+  const sleep = async (howLong: string): Promise<void> => void (await waited("sleep", { until: new Date(Date.now() + secondsOf(howLong) * 1000).toISOString() }));
   const step: Step = {
-    sleep: async (howLong) => void (await waited("sleep", { until: new Date(Date.now() + secondsOf(howLong) * 1000).toISOString() })),
+    sleep,
     sleepUntil: async (at, options = {}) => {
       const until = new Date(at).getTime() - (options.before === undefined ? 0 : secondsOf(options.before) * 1000);
       if (Number.isNaN(until)) throw new DeclarationRefused(`${of.name}: sleepUntil takes a time, a Date or an ISO string`);
@@ -269,14 +302,19 @@ export async function advance(door: AppDoor, of: Flow, run: KeptRun, slugOf: (ag
       return (await waited("text", { agent: slug, to, ...text, ...given })) as Texted;
     },
     // Over as it is answered: the gateway's `message_id` is read as `messageId`, and the template is never sent twice.
-    template: async (to, agent, template, options) => {
+    // Each try is a step of the journal, and the wait between two a sleep: a run that wakes goes on from the try it reached.
+    template: async (to, agent, template, { retry, ...options }) => {
       const slug = slugOf(agent);
       if (slug === undefined) throw new DeclarationRefused(`${of.name}: ${agent.name} is no agent this process serves`);
       const given = Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)) as Data;
-      const { message_id: messageId, ...answered } = ((await waited("template", { agent: slug, to, template, ...given })) ?? {}) as Data;
-      // What the sandbox has none of (an id, a number) comes as null: left out, as a field not there.
-      const said = Object.fromEntries(Object.entries(answered).filter(([, value]) => value !== null));
-      return { ...said, ...(typeof messageId === "string" ? { messageId } : {}) } as unknown as Templated;
+      for (let tried = 1; ; tried += 1) {
+        const { message_id: messageId, ...answered } = ((await waited("template", { agent: slug, to, template, ...given })) ?? {}) as Data;
+        // What the sandbox has none of (an id, a number) comes as null: left out, as a field not there.
+        const said = Object.fromEntries(Object.entries(answered).filter(([, value]) => value !== null));
+        const sent = { ...said, ...(typeof messageId === "string" ? { messageId } : {}) } as unknown as Templated;
+        if (sent.sent || sent.transient !== true || retry === undefined || tried >= retry.times) return sent;
+        await sleep(retry.every);
+      }
     },
     // Over as it is answered: the model is asked once, and what it read is the journal's from then on.
     extract: async <T extends Data>(text: string, schema: Parses<T> | Data, options: ExtractOptions): Promise<T> => {
@@ -293,6 +331,12 @@ export async function advance(door: AppDoor, of: Flow, run: KeptRun, slugOf: (ag
       const until = options.within === undefined ? {} : { until: new Date(Date.now() + secondsOf(options.within) * 1000).toISOString() };
       return ((await waited("wait", { event, ...(options.match === undefined ? {} : { match: options.match }), ...until })) ?? null) as Data | null;
     },
+    // Over as it is answered: the gateway marks the key as it is asked of, so of two runs one is told nobody passed.
+    seen: async (key, options = {}) => {
+      const within = options.within === undefined ? {} : { within_s: secondsOf(options.within) };
+      const answered = ((await waited("seen", { key, ...within })) ?? {}) as Data;
+      return answered["seen"] === true;
+    },
     run: async <T>(effect: () => T | Promise<T>): Promise<T> => {
       const before = written("run");
       if (before !== undefined) return before.result as T;
@@ -304,8 +348,9 @@ export async function advance(door: AppDoor, of: Flow, run: KeptRun, slugOf: (ag
       if (written("emit") === undefined) await kept(writeStep(door, run.id, { seq, kind: "emit", asked: { name, data } }));
     },
   };
+  let returned: unknown;
   try {
-    await of.body(run.input, step);
+    returned = await of.body(run.input, step, { id: run.id, startedAt: new Date(run.started_at ?? Date.now()) });
   } catch (thrown) {
     if (thrown instanceof Parked) return { status: "parked" };
     if (thrown instanceof StepUnwritten) throw thrown;
@@ -313,6 +358,6 @@ export async function advance(door: AppDoor, of: Flow, run: KeptRun, slugOf: (ag
     await endRun(door, run.id, "failed", error);
     return { status: "failed", error };
   }
-  await endRun(door, run.id, "done");
+  await endRun(door, run.id, "done", undefined, keepable(returned));
   return { status: "done" };
 }

@@ -17,6 +17,8 @@ export class KeptApp {
   texted: unknown = { sent: true, call: "call_text", from: "+14155550134" };
   templated: unknown = { sent: true, simulated: true, message_id: null, from: null };
   extracted: unknown = { data: { phone: "+541131258777", name: "Soledad" } };
+  /** The keys runs marked, each with the run that holds it. */
+  readonly marks = new Map<string, string>();
   /** What a call told to take another agent's stages is answered. */
   staged = 202;
   /** When set, every write of a step fails with it. */
@@ -64,7 +66,7 @@ export class KeptApp {
       const key = `${String(body["flow"])}:${String(body["key"])}`;
       const before = this.keys.get(key);
       if (before !== undefined) return answer(201, this.runs.get(before));
-      const run: KeptRun = { id: `run_${this.runs.size + 1}`, flow: String(body["flow"]), input: body["input"] as Record<string, unknown>, status: "ready", steps: [] };
+      const run: KeptRun = { id: `run_${this.runs.size + 1}`, flow: String(body["flow"]), input: body["input"] as Record<string, unknown>, status: "ready", started_at: new Date().toISOString(), steps: [] };
       this.runs.set(run.id, run);
       this.keys.set(key, run.id);
       return answer(201, run);
@@ -76,7 +78,7 @@ export class KeptApp {
     const run = this.runs.get(parts[1] ?? "");
     if (run === undefined) return answer(404, { detail: "no such run" });
     if (parts[2] === undefined) return answer(200, structuredClone(run));
-    if (parts[2] === "end") run.status = String(body["status"]);
+    if (parts[2] === "end") Object.assign(run, { status: String(body["status"]), ...(body["result"] === undefined ? {} : { result: body["result"] }) });
     if (parts[2] === "cancel") run.status = "cancelled";
     if (parts[2] === "steps") {
       if (this.down !== undefined) return answer(503, { detail: this.down });
@@ -87,6 +89,13 @@ export class KeptApp {
       else if (kind === "text") Object.assign(step, { over: true, result: this.texted });
       else if (kind === "template") Object.assign(step, { over: true, result: this.templated });
       else if (kind === "extract") Object.assign(step, { over: true, result: this.extracted });
+      else if (kind === "seen") {
+        const key = String(step.asked["key"]);
+        const holder = this.marks.get(key);
+        const stands = holder !== undefined && holder !== run.id && this.runs.get(holder)?.status !== "failed";
+        if (!stands) this.marks.set(key, run.id);
+        Object.assign(step, { over: true, result: { seen: stands, at: stands ? "2026-11-11T09:00:00+00:00" : null } });
+      }
       else run.status = WAITS[kind]!;
       if (kind === "emit") this.send(String(step.asked["name"]), step.asked["data"] as Record<string, unknown>);
       run.steps.push(step);

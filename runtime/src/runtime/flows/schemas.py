@@ -1,5 +1,6 @@
 """The flows endpoints' bodies and answers: an event sent, the work an app is owed, a run and its steps."""
 
+import json
 from datetime import datetime
 from typing import Any, Literal
 
@@ -9,7 +10,7 @@ from runtime.enums import RunStatus, StepKind
 from runtime.kit.schemas import Row
 from runtime.kit.text import Json, JsonObject, a_mapping
 from runtime.wire.base import WireModel
-from runtime.wire.flows import StepSent, fit
+from runtime.wire.flows import MOST_BYTES, StepSent, fit
 
 
 class EventRequest(WireModel):
@@ -69,12 +70,13 @@ class RunRow(Row):
     waits_for: str | None = None
     call: str | None = None
     error: str | None = None
+    result: Json = None
     started_at: datetime
     moved_at: datetime
     steps: list[StepRow] = Field(default_factory=list[StepRow])
 
     # Answered alone, a run is its row and its journal is left out; handed out as work or read by its id
-    # it comes as the run and its steps beside it (`service.RunWithSteps`), read here as one row.
+    # it comes as the run and its steps beside it (`runs.RunWithSteps`), read here as one row.
     @model_validator(mode="before")
     @classmethod
     def _read_beside_its_steps(cls, given: Any) -> Any:
@@ -126,3 +128,12 @@ class EndRequest(WireModel):
 
     status: Literal["done", "failed"]
     error: str | None = Field(default=None, max_length=2000)
+    # What the function returned: a sentence, or a few facts, of what came of the run.
+    result: Json = None
+
+    @field_validator("result")
+    @classmethod
+    def _fits_a_run(cls, given: Json) -> Json:
+        if len(json.dumps(given)) > MOST_BYTES:
+            raise ValueError(f"a run's result is {MOST_BYTES} bytes of JSON at most")
+        return given

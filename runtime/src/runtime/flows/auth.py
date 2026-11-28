@@ -9,7 +9,7 @@ from runtime.actor import Actor, Scope
 from runtime.auth import Authenticator
 from runtime.enums import KeyScope
 from runtime.flows.repository import App
-from runtime.flows.service import Dial, Holders, LiveSide
+from runtime.flows.service.steps import Dial, Holders, LiveSide
 from runtime.kit.text import JsonObject, parse_slug
 from runtime.live import service as live
 from runtime.live.auth import AppKey, TheLive, TheWhatsappThreads

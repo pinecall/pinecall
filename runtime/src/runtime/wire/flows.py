@@ -29,6 +29,10 @@ A_EXTRACT_ASKS = (
     "words to read, the JSON Schema of the object to give back (type object, with properties), what to look for, and "
     "a model as vendor/model"
 )
+A_SEEN_ASKS = (
+    "a seen step asks {key, within_s?}: what is marked (a contact and what it was about), and how many "
+    "seconds back a mark still counts"
+)
 # What one extraction reads at most: a forwarded notice or an email, never a book. The journal holds the
 # step whole, so the words are bounded below what a step may carry.
 LONGEST_TEXT = 12000
@@ -139,6 +143,14 @@ class ExtractStep(_Asked):
     model: Words = None
 
 
+class SeenStep(_Asked):
+    """`seen` asks `{key, within_s?}`: whether a run of the app marked this key already, marking it when none did."""
+
+    key: str = Field(min_length=1, max_length=300)
+    # How far back a mark counts; unsaid, a mark counts for as long as its run is kept.
+    within_s: int | None = Field(default=None, ge=1)
+
+
 class EmitStep(_Asked):
     """`emit` asks `{name, data?}`: an event sent to the run's own app."""
 
@@ -152,7 +164,7 @@ class RunStep(WireModel):
     result: Json = None
 
 
-type Step = SleepStep | WaitStep | CallStep | RunStep | EmitStep | TextStep | TemplateStep | ExtractStep
+type Step = SleepStep | WaitStep | CallStep | RunStep | EmitStep | TextStep | TemplateStep | ExtractStep | SeenStep
 
 
 # What it asks is read after the journal was looked at (`flows.service.write_step`), never as the body
@@ -185,5 +197,7 @@ class StepSent(WireModel):
                 return TemplateStep.parse(self.asked, A_TEMPLATE_ASKS)
             case StepKind.extract:
                 return ExtractStep.parse(self.asked, A_EXTRACT_ASKS)
+            case StepKind.seen:
+                return SeenStep.parse(self.asked, A_SEEN_ASKS)
             case StepKind.run:
                 return RunStep(result=self.result)

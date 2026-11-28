@@ -8,6 +8,7 @@ import type { World } from "../client/signed.js";
 
 import { isFlow, type Flow } from "./flows.js";
 import { takenBy, type Answering } from "./handoff.js";
+import { MAIL_RECEIVED, mailFlow, type MailBody, type MailFilter } from "./mail.js";
 
 type Ctor = new () => Agent;
 
@@ -173,6 +174,19 @@ export class VoiceApp {
     if (typeof handler !== "function") throw new DeclarationRefused(NOT_HEARD);
     this.#hearing.set(name, [...(this.#hearing.get(name) ?? []), handler]);
     return this;
+  }
+
+  /**
+   * Read every email to an address routed to the app with a flow, an email a run: `app.onMail("notice", async (mail, step) => { … })`.
+   * With a filter between the two, only the emails it takes: `app.onMail("notice", { from: "leads@portal.example" }, …)`.
+   * What the function returns is kept on the run as what came of that email.
+   */
+  onMail(name: string, body: MailBody): this;
+  onMail(name: string, only: MailFilter, body: MailBody): this;
+  onMail(name: string, onlyOrBody: MailFilter | MailBody, body?: MailBody): this {
+    const [only, read] = typeof onlyOrBody === "function" ? [{}, onlyOrBody] : [onlyOrBody, body];
+    if (typeof read !== "function") throw new DeclarationRefused("app.onMail takes the flow's name and the function that reads each email");
+    return this.on(MAIL_RECEIVED, mailFlow(name, only, read));
   }
 
   /** Every flow the app starts, once each. */

@@ -479,8 +479,21 @@ gateway hands it the runs that are ready.
 | `step.template(to, Agent, name, { language, variables, from, text, metadata })` | the agent sends the contact one WhatsApp template, as `pinecall template` does: approved at Meta in `language`, its body filled by `variables` in order; `text`, what it says once filled, opens the contact's conversation as its first turn, with `metadata`; answers `{ sent, simulated, messageId, from, call }`, or `{ sent: false, refused, message }`. In the sandbox it is answered `simulated` and never sent |
 | `step.extract(text, Schema, { agent, instructions, model })` | a model reads `text` into the zod object `Schema` (or a JSON Schema of an object) and the step answers with it, parsed: no call is opened and nothing is listed among the calls; the request is one written turn, on `agent`'s org's keys or the ones the platform lends. Throws `ExtractRefused` (`refused`, `message`) when no key runs the model, the messages ran out, or it would not answer by the schema |
 | `step.waitFor(event, { match, within })` | the run waits for an event sent to the app whose data has what `match` names; it answers the event's data, or `null` once `within` passed |
+| `step.seen(key, { within })` | whether another run of the app passed here with this key already (`` `${phone} ${property}` ``, an order's number): the first run to ask marks it and is told `false`. A mark counts for `within` and only while its run did not fail, so what a run could not do is free for the next |
 | `step.run(() => …)` | runs your own code once and keeps what it returned |
 | `step.emit(name, data)` | sends an event to the app |
+
+`step.template` takes `retry: { times: 3, every: "10m" }`: when nothing was sent for a reason that may pass
+(`transient: true` in its answer: nobody held the agent yet, a limit of the moment, Meta not answering) it sleeps and
+tries again, and answers the last try. What the function **returns** is kept on the run as what came of it (a
+sentence, a few facts, 16 KB at most): `return "written to already"` reads on the list of runs. The function's third
+argument is its run, `{ id, startedAt }`, the same on every wake. `flow(…).when((entry) => …)` starts a run only for
+the entries it says yes to.
+
+`app.onMail("notice", async (mail, step) => { … })` is a flow an email starts, for an address routed to the app:
+`mail` is `{ to, from, fromName, subject, text, messageId, date }` and `mail.olderThan("24h")`, counted to the run's
+start. A filter between the two takes some emails only: `app.onMail("notice", { from, to, subject }, …)`, a string
+(the whole address, a piece of the subject) or a RegExp, so one mailbox feeds several flows.
 
 Each time a run is woken its function is called again from the top, and every step already in the
 journal answers what it came to without doing it again. Two rules follow. What must happen once

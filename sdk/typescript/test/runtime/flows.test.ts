@@ -145,6 +145,55 @@ describe("a run", () => {
     expect(sent).toEqual([{ sent: true, simulated: true }, { sent: true, simulated: false, messageId: "wamid.1", from: "+14155550134", call: "call_7" }]);
   });
 
+  it("tries a template again while what refused it may pass, a sleep between two tries", async () => {
+    const remind = flow("remind-visit", async (visit, step) => step.template(String(visit["phone"]), Reminder, "visit_reminder", { language: "en_US", retry: { times: 3, every: "10m" } }));
+    kept.templated = { sent: false, refused: "Conflict", message: "nobody holds the agent", transient: true };
+    const run = await started(kept.door, remind, "visit-7", { phone: "+14155550142" });
+
+    expect(await advance(kept.door, remind, run, slugOf)).toEqual({ status: "parked" });
+    expect(kept.runs.get(run.id)!.steps.map((step) => [step.kind, step.asked["until"]])).toEqual([["template", undefined], ["sleep", "2026-11-11T10:10:00.000Z"]]);
+    expect(Object.keys(kept.runs.get(run.id)!.steps[0]!.asked)).not.toContain("retry");
+
+    kept.templated = { sent: false, refused: "UpstreamError", message: "the number is not on WhatsApp", transient: false };
+    kept.wake(run.id, null);
+    expect(await advance(kept.door, remind, kept.runs.get(run.id)!, slugOf)).toEqual({ status: "done" });
+    expect(kept.runs.get(run.id)!.steps.map((step) => step.kind)).toEqual(["template", "sleep", "template"]);
+    expect(kept.runs.get(run.id)!.result).toMatchObject({ sent: false, transient: false });
+  });
+
+  it("is told a key was seen once another run that stands marked it", async () => {
+    const answers: boolean[] = [];
+    const notice = flow("notice", async (lead, step) => {
+      answers.push(await step.seen(`${String(lead["phone"])} DAP5899325`, { within: "30d" }));
+    });
+    const lead = { phone: "+5491131258777" };
+    const [first, second, third] = [await started(kept.door, notice, "mail-1", lead), await started(kept.door, notice, "mail-2", lead), await started(kept.door, notice, "mail-3", lead)];
+
+    kept.runs.get(first.id)!.status = "sleeping";
+    kept.marks.set("+5491131258777 DAP5899325", first.id);
+    expect(await advance(kept.door, notice, second, slugOf)).toEqual({ status: "done" });
+    expect(kept.runs.get(second.id)!.steps[0]).toMatchObject({ kind: "seen", asked: { key: "+5491131258777 DAP5899325", within_s: 2592000 } });
+    kept.runs.get(first.id)!.status = "failed";
+    expect(await advance(kept.door, notice, third, slugOf)).toEqual({ status: "done" });
+    expect(answers).toEqual([true, false]);
+  });
+
+  it("keeps what its function returned, and is told of its run", async () => {
+    const about: string[] = [];
+    const notice = flow("notice", async (_lead, _step, run) => {
+      about.push(`${run.id} ${run.startedAt.toISOString()}`);
+      return "ya escribió al WhatsApp de la inmobiliaria";
+    });
+    const run = await started(kept.door, notice, "mail-1", {});
+
+    expect(await advance(kept.door, notice, run, slugOf)).toEqual({ status: "done" });
+    expect(kept.runs.get(run.id)).toMatchObject({ status: "done", result: "ya escribió al WhatsApp de la inmobiliaria" });
+    expect(about).toEqual([`${run.id} 2026-11-11T10:00:00.000Z`]);
+    const quiet = await started(kept.door, flow("quiet", async () => {}), "mail-2", {});
+    await advance(kept.door, flow("quiet", async () => {}), quiet, slugOf);
+    expect("result" in kept.runs.get(quiet.id)!).toBe(false);
+  });
+
   it("has a model read words into a zod object on the agent's account, and throws what refused it", async () => {
     const Notice = z.object({ phone: z.string(), name: z.string() });
     const read: unknown[] = [];

@@ -1,4 +1,4 @@
-"""The flows tables: app_events an app is owed, flow_runs of its flows, and flow_steps, each run's journal."""
+"""The flows tables: app_events an app is owed, flow_runs, flow_steps (each run's journal) and the keys runs mark."""
 
 from datetime import datetime
 from typing import Any
@@ -65,9 +65,28 @@ class FlowRun(Model):
     waits_match: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     call: Mapped[str | None] = mapped_column(Text)
     error: Mapped[str | None] = mapped_column(Text)
+    # What the flow's function returned: a sentence or a few facts of what came of the run, for whoever reads the list.
+    result: Mapped[Any | None] = mapped_column(JSONB)
     leased_until: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     started_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False, default=utc_now)
     moved_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False, default=utc_now)
+
+
+# A flow asks "did a run pass here for this already?" (the same person about the same property, an order
+# confirmed once): the key is the app's own words, and the mark names the run that holds it. A mark counts
+# while its run did not fail and was not cancelled, so what a run marked and then could not do is free again.
+class FlowMark(Model):
+    """One key a run of an app marked: who holds it, and since when."""
+
+    __tablename__ = "flow_marks"
+    __kept__ = Kept(not_exported=WORK)
+
+    org: Mapped[str] = mapped_column(ForeignKey("orgs.id", ondelete="CASCADE"), primary_key=True)
+    env: Mapped[Env] = mapped_column(StringEnum(Env), primary_key=True)
+    app: Mapped[str] = mapped_column(Text, primary_key=True)
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    run: Mapped[str] = mapped_column(ForeignKey("flow_runs.id", ondelete="CASCADE"), nullable=False)
+    marked_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False, default=utc_now)
 
 
 class FlowStep(Model):
