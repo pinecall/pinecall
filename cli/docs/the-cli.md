@@ -2298,7 +2298,7 @@ An account's id is its own: Twilio's account SID, the peer's username, Meta's ph
 the environment asked — and, when there are several, the reminder that `numbers import` names one
 with `--account`; `show` is one, the org's only account or the one named; `drop` forgets one, and with several the id is required. **Its numbers
 stay routed** until each is let go with `numbers drop`, so forgetting an account never silences a
-line by surprise. The same accounts are the console's **Numbers** screen, *Add a number* —
+line by surprise. The same accounts are the console's **Numbers** screen, *Add a number*, and its **WhatsApp** screen —
 [the console](https://docs.pinecall.io/guides/console/) — and the REST endpoints are
 [phone numbers](https://docs.pinecall.io/concepts/phone-numbers/), "Accounts and numbers".
 

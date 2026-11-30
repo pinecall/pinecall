@@ -87,8 +87,11 @@ export interface Way {
   via?: string;
 }
 
+/** What the add panel is opened for: one channel, Numbers' own (the phone's ways and SMS), or every way (`null`, a new agent's number). */
+export type AddChannel = "phone" | "numbers" | "whatsapp" | "sms" | "email" | "messenger" | "instagram" | null;
+
 /** The ways this deployment offers for a channel, quickest first: buying where it sells, each carrier it admits, an own PBX, WhatsApp. */
-export function waysOffered(catalog: Catalog, channel: "phone" | "whatsapp" | "sms" | "email" | "messenger" | "instagram" | null, addressDomain: string | null = null): Way[] {
+export function waysOffered(catalog: Catalog, channel: AddChannel, addressDomain: string | null = null): Way[] {
   const phone: Way[] = [
     ...(catalog.sells ? [{ id: "buy" as const, name: "Buy a number", says: "Pick a country and it rings in seconds, on Pinecall's account.", icon: "coins" as const }] : []),
     ...catalog.carriers.map((carrier): Way => (carrier.how === "automatic" ? { id: "twilio", name: `Bring one from ${carrier.name}`, says: "Connect your account once. We list its numbers and point the one you pick here.", icon: "numbers" } : { id: "guided", name: `Point one from ${carrier.name}`, says: `Paste one address in ${carrier.name}'s portal. Its calls are already trusted here.`, icon: "route", via: carrier.kind })),
@@ -102,8 +105,8 @@ export function waysOffered(catalog: Catalog, channel: "phone" | "whatsapp" | "s
   // An address of the platform's own domain, where it gives them: no mailbox of the org's is needed.
   const address: Way[] = addressDomain === null ? [] : [{ id: "address", name: "Get an address", says: `An address on ${addressDomain}, made in a second: no mailbox of yours needed.`, icon: "chat" }];
   if (channel === "email") return [...address, email];
-  // A Page is no number either: it is connected on Messenger & Instagram, or in an agent's Channels.
+  // A Page is no number either: it is connected on Messenger or Instagram, or in an agent's Channels.
   if (channel === "messenger" || channel === "instagram") return [{ id: "messenger", name: "Messenger & Instagram", says: "A Facebook Page of yours, and the Instagram account linked to it. Messages to either reach the agent, and it replies from them.", icon: "chat" }];
-  // A mailbox is no number: it is connected on Mailboxes, or in an agent's Channels.
-  return channel === "phone" ? phone : [...phone, whatsapp, sms];
+  // A mailbox is no number, and WhatsApp has its own page: Numbers adds the phone's ways and SMS; a new agent's number may be any.
+  return channel === "phone" ? phone : channel === "numbers" ? [...phone, sms] : [...phone, whatsapp, sms];
 }

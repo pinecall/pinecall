@@ -24,7 +24,9 @@ export const MENU: readonly Group[] = [
       { path: "/knowledge", name: "Knowledge", icon: "knowledge" },
       { path: "/numbers", name: "Numbers", icon: "numbers" },
       { path: "/mailboxes", name: "Mailboxes", icon: "inbox" },
-      { path: "/social", name: "Messenger & Instagram", icon: "chat" },
+      { path: "/whatsapp", name: "WhatsApp", icon: "whatsapp" },
+      { path: "/messenger", name: "Messenger", icon: "messenger" },
+      { path: "/instagram", name: "Instagram", icon: "instagram" },
     ],
   },
   {

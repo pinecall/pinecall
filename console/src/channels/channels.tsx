@@ -9,7 +9,7 @@ import { WORLD } from "../lib/world";
 import { Icon, type IconName } from "../shell/icons";
 import { AddNumberPanel } from "../numbers/add-number";
 import type { NumberRow } from "../numbers/door";
-import { useNumbers } from "../numbers/numbers";
+import { pathOf, useNumbers } from "../numbers/numbers";
 import { TestLine } from "../numbers/test-line";
 import { EmailTemplate } from "./email-template";
 import { MailboxCard } from "./mailbox";
@@ -41,14 +41,6 @@ function Section({ tone, icon, title, about, action, onAdd, children }: { tone: 
   );
 }
 
-// Where a route opens on its own page: a mailbox on Mailboxes, a Page on Messenger & Instagram, any other on Numbers.
-function pathOf(one: NumberRow): string {
-  const at = encodeURIComponent(one.route.number ?? "");
-  if (one.route.channel === "email") return `/mailboxes/${at}`;
-  if (ON_A_PAGE.has(one.route.channel)) return `/social/${at}/${one.route.channel}`;
-  return `/numbers/${at}${one.route.channel === "phone" ? "" : `/${one.route.channel}`}`;
-}
-
 export function ChannelsTab({ agent }: { agent: string }): ReactNode {
   const { agents } = useOrg();
   const { rows, carriers, catalog, refused, reread } = useNumbers();
@@ -58,7 +50,7 @@ export function ChannelsTab({ agent }: { agent: string }): ReactNode {
   const read = rows !== null;
 
   const row = (one: NumberRow): ReactNode => (
-    <Link key={`${one.route.number}:${one.route.channel}`} to={pathOf(one)} className="num-row">
+    <Link key={`${one.route.number}:${one.route.channel}`} to={pathOf(one.route.number ?? "", one.route.channel)} className="num-row">
       <span className="num-row-number">{addressSaid(one, carriers)}</span>
       <span className="num-row-through dash-clip">{comesThrough(one, carriers, catalog)}</span>
       <span className="num-row-when">{one.last_call_at == null ? `No ${arrivingOn(one.route.channel)} yet` : `Last ${arrivingOn(one.route.channel)} ${ago(one.last_call_at)}`}</span>

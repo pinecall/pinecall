@@ -37,7 +37,7 @@ one of them. `DELETE /v1/carrier` forgets an account; its numbers stay routed un
 
 From a terminal the same four endpoints are `pinecall carriers` — `add twilio|sip|whatsapp` with each
 secret read on stdin, `list`, `show`, `drop` — and from the console they are **Numbers ▸ Add a
-number** and **Accounts** ([pinecall carriers](https://docs.pinecall.io/cli/carriers/)).
+number**, **WhatsApp ▸ Add** and **Accounts** ([pinecall carriers](https://docs.pinecall.io/cli/carriers/)).
 
 An agent answers at as many numbers as the org routes to it: phone numbers from any of its
 accounts, hooked by the org or bought by the platform, and WhatsApp numbers, each one row. A call the

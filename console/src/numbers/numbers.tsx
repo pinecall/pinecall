@@ -1,4 +1,4 @@
-/** Numbers, Mailboxes, Messenger & Instagram, the same page as Apps: the org's numbers, its mailboxes or its Pages, in a list, and beside it the one open; a new one is added in the side panel. */
+/** Numbers, Mailboxes, WhatsApp, Messenger and Instagram, the same page as Apps: what the org is reached at on one of them, in a list, and beside it the one open; a new one is added in the side panel. */
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, NavLink, useNavigate, useParams } from "react-router";
@@ -15,21 +15,33 @@ import { readCarriers, readCatalog, readNumbers, type Carrier, type Catalog, typ
 import { NumberView } from "./number-view";
 import { OutboundCard } from "./outbound";
 import { TestLine } from "./test-line";
-import { addressSaid, CHANNEL_NAMES, ON_A_PAGE, RINGS, ringsSaid } from "./words";
+import { addressSaid, CHANNEL_NAMES, RINGS, ringsSaid } from "./words";
 import "../dashboard/dashboard.css";
 import "../apps/apps.css";
 import "../configure/configure.css";
 import "./numbers.css";
 
-const NUMBERS = "/numbers";
-const MAILBOXES = "/mailboxes";
-const SOCIAL = "/social";
+/** Which book a route is listed in, each its own row of the menu: a phone or SMS number, a mailbox, a WhatsApp number, a Page's Messenger, its Instagram. */
+export type Book = "numbers" | "mailboxes" | "whatsapp" | "messenger" | "instagram";
+export const bookOf = (channel: string): Book => (channel === "email" ? "mailboxes" : channel === "whatsapp" || channel === "messenger" || channel === "instagram" ? channel : "numbers");
+const TITLES: Record<Book, string> = { numbers: "Numbers", mailboxes: "Mailboxes", whatsapp: "WhatsApp", messenger: "Messenger", instagram: "Instagram" };
+// A book of one channel names a route by its address alone; Numbers adds the channel past the phone's.
+const ONE_CHANNEL: Record<Book, string | null> = { numbers: null, mailboxes: "email", whatsapp: "whatsapp", messenger: "messenger", instagram: "instagram" };
 
-/** Which of the three books a route is listed in: a mailbox and a Page are no numbers, and are never listed with them. */
-type Book = "numbers" | "mailboxes" | "social";
-const bookOf = (channel: string): Book => (channel === "email" ? "mailboxes" : ON_A_PAGE.has(channel) ? "social" : "numbers");
-const HOMES: Record<Book, string> = { numbers: NUMBERS, mailboxes: MAILBOXES, social: SOCIAL };
-const TITLES: Record<Book, string> = { numbers: "Numbers", mailboxes: "Mailboxes", social: "Messenger & Instagram" };
+/** Where a route opens: its book's page, then its address, and the channel where the book holds more than one. */
+export function pathOf(number: string, channel: string): string {
+  const book = bookOf(channel);
+  return `/${book}/${encodeURIComponent(number)}${book === "numbers" && channel !== "phone" ? `/${channel}` : ""}`;
+}
+
+// What each book says with nothing in it, and the button that adds the first.
+const EMPTY: Record<Book, { search: string; none: string; title: string; about: string; add: string }> = {
+  numbers: { search: "Search numbers", none: "Nothing by that number.", title: "No number", about: "A number is how a caller reaches an agent by phone, and how a text reaches it by SMS. Buy one here, or bring one from Twilio or your own carrier.", add: "Add a number" },
+  mailboxes: { search: "Search mailboxes", none: "Nothing by that address.", title: "No mailbox", about: "A mailbox is how a contact reaches an agent by email. Connect one of yours: the agent reads what is written to it and answers from it, in your template.", add: "Connect a mailbox" },
+  whatsapp: { search: "Search WhatsApp numbers", none: "Nothing by that number.", title: "No WhatsApp number", about: "A WhatsApp Business number is how a contact reaches an agent on WhatsApp. Connect one: the agent answers what is written to it, from it.", add: "Connect WhatsApp" },
+  messenger: { search: "Search Pages", none: "No Page by that name.", title: "No Facebook Page", about: "A Facebook Page is how a contact reaches an agent on Messenger. Connect one of yours: the agent answers what is written to it, as the Page. Its linked Instagram account is connected with it.", add: "Connect a Page" },
+  instagram: { search: "Search Instagram accounts", none: "No account by that name.", title: "No Instagram account", about: "An Instagram account is reached through the Facebook Page it is linked to. Connect the Page: the agent answers what is written to the account, from it, and the Page's Messenger with it.", add: "Connect a Page" },
+};
 
 /** What the org's numbers are read with, shared by this page and an agent's Channels. */
 export function useNumbers(): { rows: NumberRow[] | null; carriers: Carrier[]; catalog: Catalog | null; refused: string | null; reread: () => void } {
@@ -52,15 +64,14 @@ export function useNumbers(): { rows: NumberRow[] | null; carriers: Carrier[]; c
   return { rows, carriers, catalog, refused, reread };
 }
 
-/** `mail` is the Mailboxes page and `book="social"` the Messenger & Instagram page: what agents answer at that is no number, never listed with numbers. */
-export function NumbersPage({ mail = false, book: asBook }: { mail?: boolean; book?: Book }): ReactNode {
-  const book: Book = asBook ?? (mail ? "mailboxes" : "numbers");
-  const social = book === "social";
-  const HOME = HOMES[book];
+/** One book of the menu: a mailbox, a WhatsApp number or a Page is never listed with the phone's numbers. */
+export function NumbersPage({ book = "numbers" }: { book?: Book }): ReactNode {
+  const HOME = `/${book}`;
+  const said = EMPTY[book];
   // A phone opens on the list, a tap away from each one; a desk opens the first beside it.
   const phone = usePhone();
   const navigate = useNavigate();
-  const { number: asked, channel: on = mail ? "email" : social ? "messenger" : "phone" } = useParams();
+  const { number: asked, channel: on = ONE_CHANNEL[book] ?? "phone" } = useParams();
   const { agents } = useOrg();
   const slugs = useMemo(() => agents.map((one) => one.slug), [agents]);
   const { rows: every, carriers, catalog, refused, reread } = useNumbers();
@@ -75,10 +86,12 @@ export function NumbersPage({ mail = false, book: asBook }: { mail?: boolean; bo
   const shownRows = (rows ?? []).filter((one) => wanted === "" || `${one.route.number ?? ""} ${addressSaid(one, carriers)} ${one.route.agent}`.toLowerCase().includes(wanted));
 
   // The menu's row names the page, and the page opens on the first of its list, in the address like any other.
-  if (!phone && rows !== null && asked === undefined && rows[0]?.route.number != null) return <Navigate to={`${HOME}/${encodeURIComponent(rows[0].route.number)}${social ? `/${rows[0].route.channel}` : ""}`} replace />;
-  // An address of another book (a mailbox, a Page, written under Numbers before each had a page of its own) opens in its own.
-  const elsewhere = open === undefined && asked !== undefined ? every?.find((one) => one.route.number === asked && bookOf(one.route.channel) !== book) : undefined;
-  if (elsewhere !== undefined) return <Navigate to={`${HOMES[bookOf(elsewhere.route.channel)]}/${encodeURIComponent(asked ?? "")}${elsewhere.route.channel === "email" ? "" : `/${elsewhere.route.channel}`}`} replace />;
+  if (!phone && rows !== null && asked === undefined && rows[0]?.route.number != null) return <Navigate to={pathOf(rows[0].route.number, rows[0].route.channel)} replace />;
+  // A channel another book holds, named in this one's address (`/numbers/<n>/whatsapp`, written before WhatsApp had a page), opens there.
+  if (asked !== undefined && bookOf(on) !== book) return <Navigate to={pathOf(asked, on)} replace />;
+  // An address of another book (a WhatsApp number or a Page, written under Numbers or Messenger & Instagram before each had a page of its own) opens in its own.
+  const elsewhere = open === undefined && asked !== undefined ? every?.find((one) => one.route.number === asked && (one.route.channel === on || on === "phone") && bookOf(one.route.channel) !== book) : undefined;
+  if (elsewhere !== undefined) return <Navigate to={pathOf(asked ?? "", elsewhere.route.channel)} replace />;
   if (rows !== null && asked !== undefined && open === undefined) return <Navigate to={HOME} replace />;
 
   const add = (
@@ -98,21 +111,21 @@ export function NumbersPage({ mail = false, book: asBook }: { mail?: boolean; bo
             <span className="dash-quiet">{rows === null ? "" : rows.length}</span>
             <span className="num-list-add">{add}</span>
           </div>
-          <input className="app-input app-search" aria-label={mail ? "Search mailboxes" : social ? "Search Pages" : "Search numbers"} placeholder={mail ? "Search mailboxes" : social ? "Search Pages" : "Search numbers"} value={filter} onChange={(event) => setFilter(event.target.value)} />
+          <input className="app-input app-search" aria-label={said.search} placeholder={said.search} value={filter} onChange={(event) => setFilter(event.target.value)} />
           <div className="app-rows">
             {shownRows.map((one) => (
-              <NavLink key={`${one.route.number}:${one.route.channel}`} end to={`${HOME}/${encodeURIComponent(one.route.number ?? "")}${mail || one.route.channel === "phone" ? "" : `/${one.route.channel}`}`} className={({ isActive }) => (isActive ? "app-row app-row-on" : "app-row")}>
+              <NavLink key={`${one.route.number}:${one.route.channel}`} end to={pathOf(one.route.number ?? "", one.route.channel)} className={({ isActive }) => (isActive ? "app-row app-row-on" : "app-row")}>
                 <span className="app-row-top">
                   <span className="dash-clip">{addressSaid(one, carriers)}</span>
                   <span className={`app-dot app-dot-${RINGS[one.rings].mood}`} title={ringsSaid(one.rings, one.route.channel)} aria-hidden="true" />
                 </span>
                 <span className="app-row-under dash-clip">
                   {one.route.agent}
-                  {mail || social || one.route.channel === "phone" ? "" : ` · ${CHANNEL_NAMES[one.route.channel]}`}
+                  {book !== "numbers" || one.route.channel === "phone" ? "" : ` · ${CHANNEL_NAMES[one.route.channel]}`}
                 </span>
               </NavLink>
             ))}
-            {rows !== null && rows.length > 0 && shownRows.length === 0 && <p className="dash-quiet app-none">{mail ? "Nothing by that address." : social ? "No Page by that name." : "Nothing by that number."}</p>}
+            {rows !== null && rows.length > 0 && shownRows.length === 0 && <p className="dash-quiet app-none">{said.none}</p>}
           </div>
         </aside>
         <div className="app-open">
@@ -121,13 +134,11 @@ export function NumbersPage({ mail = false, book: asBook }: { mail?: boolean; bo
             {rows === null && <p className="dash-quiet">Reading…</p>}
             {rows !== null && rows.length === 0 && (
               <div className="app-empty">
-                <h2 className="app-name">{mail ? `No mailbox in ${WORLD} yet` : social ? `No Facebook Page in ${WORLD} yet` : `No number in ${WORLD} yet`}</h2>
-                <p className="dash-quiet">
-                  {social ? "A Facebook Page is how a contact reaches an agent on Messenger, and on the Instagram account linked to it. Connect one of yours: the agent answers what is written to either, from them." : mail ? "A mailbox is how a contact reaches an agent by email. Connect one of yours: the agent reads what is written to it and answers from it, in your template." : "A number is how a caller reaches an agent by phone or WhatsApp. Buy one here, bring one from Twilio or your own carrier, or connect WhatsApp."}
-                </p>
+                <h2 className="app-name">{`${said.title} in ${WORLD} yet`}</h2>
+                <p className="dash-quiet">{said.about}</p>
                 <div>
                   <button type="button" className="cfg-save" onClick={() => setAdding(true)}>
-                    {mail ? "Connect a mailbox" : social ? "Connect a Page" : "Add a number"}
+                    {said.add}
                   </button>
                 </div>
               </div>
@@ -139,7 +150,7 @@ export function NumbersPage({ mail = false, book: asBook }: { mail?: boolean; bo
           </div>
         </div>
       </div>
-      {adding && <AddNumberPanel agents={slugs} channel={mail ? "email" : social ? "messenger" : null} onAdded={reread} onClose={stopAdding} />}
+      {adding && <AddNumberPanel agents={slugs} channel={book === "numbers" ? "numbers" : book === "mailboxes" ? "email" : book} onAdded={reread} onClose={stopAdding} />}
     </>
   );
 }
