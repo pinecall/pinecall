@@ -36,6 +36,8 @@ function RowOf({ row, state, terse }: { row: Row; state: State; terse: boolean }
       return <MemoryRow ops={row.ops} seq={row.seq} />;
     case "sources":
       return <SourcesRow sources={row.sources} seq={row.seq} />;
+    case "note":
+      return <LogRow seq={row.seq} kind="note" tone="state" said={row.dropped ? `The app dropped its note for this contact: ${row.key}` : `The app left a note for this contact: ${row.key}`} />;
     case "quiet":
       return <QuietRow entries={row.entries} />;
   }

@@ -1,10 +1,12 @@
-"""The knowledge tables: contact_memories, knowledge_bases, knowledge_files, knowledge_chunks; a language, a kind."""
+"""The knowledge tables: contact_memories, contact_notes, knowledge_bases, _files, _chunks; a language, a kind."""
 
 import uuid
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import REAL, TIMESTAMP, ForeignKey, ForeignKeyConstraint, Index, Integer, Text, Uuid
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from runtime.enums import Env
@@ -69,6 +71,31 @@ class ContactMemory(Model):
     confidence: Mapped[float] = mapped_column(REAL, nullable=False, default=1.0)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False, default=utc_now)
     model: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+# What an app left for whoever writes or calls from a number or an address, by a key of its own: a notice a
+# flow read, for the conversation its person opens later. Data, never words of the operator's: the agent's
+# code reads it, and it reaches the model only as that code puts it there. It ends at `until`.
+class ContactNote(Model):
+    """One note an app left for a contact, under its key, and until when it stands."""
+
+    __tablename__ = "contact_notes"
+    __kept__ = Kept(
+        contact="contact",
+        exported=("holder", "contact", "key", "data", "written_at", "until"),
+        exported_as="contact_note",
+    )
+
+    org: Mapped[str] = mapped_column(ForeignKey("orgs.id", ondelete="CASCADE"), primary_key=True)
+    env: Mapped[Env] = mapped_column(StringEnum(Env), primary_key=True)
+    holder: Mapped[str] = mapped_column(Text, primary_key=True)
+    # The number in E.164, or the address lowercased, or Meta's id of the sender, as `notes.contact_key` writes it.
+    contact: Mapped[str] = mapped_column(Text, primary_key=True)
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    # Any JSON value: an object, a list, a string.
+    data: Mapped[Any] = mapped_column(JSONB, nullable=False)
+    written_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False, default=utc_now)
+    until: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)
 
 
 class KnowledgeBase(Model):

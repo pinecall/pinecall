@@ -1,5 +1,6 @@
 """A call opened and a call served again: admitted, claimed, its opening kept, then served; the worker's open."""
 
+import dataclasses
 import logging
 import time
 from collections.abc import Mapping
@@ -21,6 +22,7 @@ from runtime.compliance import service as compliance
 from runtime.enums import Direction
 from runtime.exceptions import Conflict, Forbidden, Gone, NotFound, QuotaExceeded, ValidationError
 from runtime.kit.crypto import Vault
+from runtime.knowledge import service as knowledge
 from runtime.live.holders import Holders, NobodyTakes, NotThatApp, Registration, orgs_own
 from runtime.live.parts import LiveParts
 from runtime.live.repository import TokenRepository
@@ -72,6 +74,8 @@ class Opened:
     recording_notice: str | None
     # The turns of the call this one continues, oldest first; empty for a call of its own.
     history: list[Entry]
+    # What an app left for the caller, as the call opened: the worker's call.started carries it.
+    notes: Mapping[str, Any]
 
 
 # ── the two verbs ──
@@ -101,8 +105,10 @@ async def admit(session: AsyncSession, live: LiveParts, scope: Scope, agent: str
 # and the call never reaches its app: every tool it calls waits out its deadline.
 async def open_served(live: LiveParts, opening: Opening, versions: Versions) -> Served:
     """Serve a new call: its head claimed and its opening kept, then served here and its commands heard."""
-    context, declaration, scope = opening.context, opening.declaration, opening.scope
+    declaration, scope = opening.declaration, opening.scope
     async with live.sessions.begin() as own:
+        opening = await _with_notes(own, live, opening)
+        context = opening.context
         claim = calls.Claim(scope, versions, opened_by=opening.opened_by, run=context.run)
         await calls.claim_call(own, context.call, declaration.slug, claim)
         await calls.keep_opening(own, scope.org, context, declaration)
@@ -110,6 +116,18 @@ async def open_served(live: LiveParts, opening: Opening, versions: Versions) -> 
     served = serve(live, opening, opened_here=True)
     await live.calls.wait_until_heard(context.call)
     return served
+
+
+# What an app left for the caller, by every name the call knows them by, is read as the call opens and kept
+# with its opening: the call.started it writes carries it, and a gateway that serves it again reads it there.
+async def _with_notes(session: AsyncSession, live: LiveParts, opening: Opening) -> Opening:
+    context = opening.context
+    contact = context.contact
+    named = [context.caller] if contact is None else [context.caller, contact.id, contact.phone, contact.email]
+    noted = await knowledge.notes_of(session, opening.scope, named, live.now)
+    if not noted:
+        return opening
+    return dataclasses.replace(opening, context=dataclasses.replace(context, notes=noted))
 
 
 # A call that exists already (another gateway opened it, this one restarted, a chat was taken up) runs
@@ -275,6 +293,7 @@ async def open_call(session: AsyncSession, live: LiveParts, actor: Actor, arriva
         disclosure=policy.disclosure_for(name, said.calling_for) if context.direction is Direction.outbound else None,
         recording_notice=policy.notice_in(said.may_be_recorded),
         history=await _list_carried(session, live.vault, scope, arrival),
+        notes=served.context.notes,
     )
 
 

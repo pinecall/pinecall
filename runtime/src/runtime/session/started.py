@@ -38,6 +38,8 @@ def start_of(
         started["today"] = day.isoformat()
     if context.metadata:
         started["metadata"] = dict(context.metadata)
+    if context.notes:
+        started["notes"] = dict(context.notes)
     return wire.CallStarted.parse(started, "call.started")
 
 

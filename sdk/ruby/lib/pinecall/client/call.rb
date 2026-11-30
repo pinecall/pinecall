@@ -6,7 +6,7 @@ module Pinecall
     #
     # Commands are not awaited; their effects arrive later as log entries.
     class Call
-      attr_reader :id, :today, :claimed, :run, :medium, :direction, :metadata
+      attr_reader :id, :today, :claimed, :run, :medium, :direction, :metadata, :notes
       attr_accessor :status, :channel, :from, :to, :contact, :state
 
       def initialize(id, agent, opened_at)
@@ -19,6 +19,8 @@ module Pinecall
         @medium = nil
         @direction = nil
         @metadata = {}
+        # What an app left for the caller (`step.note`): as the call opened, and each note left while it runs.
+        @notes = {}
         @from = nil
         @to = nil
         @contact = nil
@@ -85,6 +87,13 @@ module Pinecall
         @listeners.emit(event, self)
       end
 
+      # The notes with one left (or dropped, `data` nil) while the call runs.
+      def self.noted(notes, data)
+        key = data[:key].to_sym
+        kept = notes.except(key)
+        data[:data].nil? ? kept : kept.merge(key => data[:data])
+      end
+
       private
 
       def learn(event)
@@ -96,6 +105,7 @@ module Pinecall
         when "call.ended" then @status = "ended"
         when "state.changed" then @state = event.data[:state].dup
         when "call.claimed" then @claimed = event.data[:code]
+        when "contact.noted" then @notes = Call.noted(@notes, event.data)
         end
       end
 
@@ -113,6 +123,7 @@ module Pinecall
         @medium = line[:medium]
         @direction = line[:direction]
         @metadata = line[:metadata] || {}
+        @notes = (line[:notes] || {}).dup
         # A run's call says its day, which a golden may have pinned; a person's runs on the clock's.
         @today = line[:today] if line[:today]
       end

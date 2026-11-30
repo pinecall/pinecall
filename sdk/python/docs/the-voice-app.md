@@ -164,6 +164,7 @@ outlives a deploy, a crash and a night with nothing running.
 | `await step.extract(text, Schema, instructions=, model=)` | a model reads `text` into the pydantic model `Schema` (or a JSON Schema of an object, answered as a dict): no agent is involved, no call is opened and nothing is listed among the calls; `model` is `vendor/model` (unsaid, the platform's own); the request is one written turn of the org, on its own key or one the platform lends, and what it spent is listed in the org's usage under the app. Raises `ExtractRefused` (`refused`) when no key runs the model, the messages ran out, or it would not answer by the schema |
 | `await step.wait_for(event, match=, within=)` | waits for an event sent to the app whose data has what `match` names; its data, or `None` once `within` passed |
 | `await step.seen(key, within="30d")` | whether another run of the app passed here with this key already; the first to ask marks it, and a mark of a run that failed does not count |
+| `await step.note(to, key, data, for_="30d")` | leaves a note for whoever writes or calls from `to` (a number, an address), 90 days at most: their next conversation opens with it as `self.call.notes[key]`, and one going on now is told it at once; the same key written again replaces it |
 | `await step.run(effect)` | runs your own code once and keeps what it returned |
 | `await step.emit(name, data)` | sends an event to the app |
 

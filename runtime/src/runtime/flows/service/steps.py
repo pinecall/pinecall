@@ -29,6 +29,7 @@ from runtime.wire.flows import (
     CallStep,
     EmitStep,
     ExtractStep,
+    NoteStep,
     RunStep,
     SeenStep,
     SleepStep,
@@ -72,17 +73,19 @@ type Dial = Callable[[AsyncSession, live.Placement], Awaitable[live.PlacedCall]]
 type SendText = Callable[[AsyncSession, live.Texting], Awaitable[live.Texted]]
 type SendTemplate = Callable[[AsyncSession, Scope, str, live.Templating, Supervisor], Awaitable[live.Templated]]
 type Extract = Callable[[AsyncSession, Scope, live.Extracting], Awaitable[JsonObject]]
+type Note = Callable[[AsyncSession, Scope, live.Noting], Awaitable[datetime]]
 
 
 @dataclass(frozen=True, slots=True)
 class LiveSide:
-    """What a step reaches of the live side: who holds an agent, the dial, the text, the template, the model."""
+    """What a step reaches of the live side: who holds an agent, the dial, the text, the template, the model, a note."""
 
     holders: Holders
     dial: Dial
     text: SendText
     template: SendTemplate
     extract: Extract
+    note: Note
 
 
 # ── a step ──
@@ -133,6 +136,9 @@ async def write_step(
             row.result = {"value": await _extract(session, side, app, found, asked)}
         case SeenStep() as asked:
             row.result = {"value": await _see(session, app, found, asked)}
+        case NoteStep(to=to, key=key, data=data, for_s=for_s):
+            until = await side.note(session, app.scope, live.Noting(to, key, data, for_s))
+            row.result = {"value": {"noted": True, "until": until.isoformat()}}
     if found.status == RunStatus.ready:
         found.leased_until, found.moved_at = now() + LEASED_FOR, now()
     await steps.add(row)

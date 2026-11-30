@@ -20,12 +20,14 @@ from runtime.wire.signal import Commanded
 
 # The gateway's own words to whatever runs a call (`wire.commands`): the one verb a desk sends, which a
 # call takes as a supervisor's; the caller's own hang-up, said at the gateway; the call taking its
-# stages anew; a tool's answer sent. None is an app's to say: an app's socket refuses each.
+# stages anew; a tool's answer sent; a note an app left for the contact on the call. None is an app's
+# to say: an app's socket refuses each.
 SUPERVISOR_VERB = "supervisor.verb"
 CALLER_HUNG_UP = "caller.hung_up"
 STAGES_CHANGED = "stages.changed"
 TOOL_SETTLED = "tool.settled"
 SESSION_CONFIGURE = "session.configure"
+CONTACT_NOTED = "contact.noted"
 # How a refused command is said, on the call's log and down a socket.
 BAD_SHAPE = "bad_shape"
 REFUSED = "refused"

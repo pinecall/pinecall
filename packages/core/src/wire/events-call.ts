@@ -100,6 +100,8 @@ export const CallStartedSchema = z.strictObject({
   state: z.record(z.string(), z.unknown()).nullish(),
   /** What the call was opened with and sealed: the token's `metadata`, as sent; absent when none. */
   metadata: z.record(z.string(), z.unknown()).nullish(),
+  /** What an app left for the caller (`step.note`), key by key; absent when nothing stands. */
+  notes: z.record(z.string(), z.unknown()).nullish(),
 });
 
 /** A call changed hands without ending. */

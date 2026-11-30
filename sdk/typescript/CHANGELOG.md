@@ -6,6 +6,7 @@ All notable changes to `@pinecall/agents`, the package a tenant writes an agent 
 maintainer's call, so everything sits under Unreleased until one is cut.
 
 ## Unreleased
+- **`await step.note(phone, "aviso", notice, { for: "30d" })` leaves a note for whoever writes or calls from a number.** Their next conversation opens with it as `this.call.notes["aviso"]`, and one going on now is told it at once (the entry `contact.noted`). The same key written again replaces it; `for` is 90 days at most, the data any JSON of 16 KB. Needs a gateway at this release; a `call.started` that carries notes is refused by an SDK before it.
 - **`app.onMail(name, [filter], (mail, step) => …)`: a flow an email starts, with the email typed.** `mail.subject`,
   `mail.text`, `mail.from`, `mail.olderThan("24h")`; a filter (`from`, `to`, `subject`) takes some emails only.
 - **What a flow's function returns is kept on its run**, as what came of it; the function's third argument is its

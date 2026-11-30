@@ -88,6 +88,15 @@ The app's declared state changed. A tool, an outside fact or a lifecycle hook ca
 | `changed` | `string[]` | yes | The names of the fields that changed. |
 | `cause` | `StateCause` | no | Who made the write, as the app said it in `state.set`: the tool whose method ran, the outside fact the app's handler acted on, or the hook. Absent when nobody said and the platform saw nothing running. |
 
+### `contact.noted`
+
+An app left a note for the contact on this call while it runs (a flow's `step.note`, `PUT /v1/contacts/{contact}/notes/{key}`), or dropped one: the app's `call.notes` takes it at once. A call that opens after it carries the note in its `call.started`. The public projection drops it.
+
+| field | type | required | meaning |
+|---|---|---|---|
+| `key` | `string` | yes | The note's key, the app's own word for it. |
+| `data` | `any` | no | What the note holds, any JSON, as it was left; null when the note was dropped. |
+
 ### `tool.call`
 
 The model called a tool. The platform sends this to the app and the app's method runs in the app's own process; tool.result closes it.

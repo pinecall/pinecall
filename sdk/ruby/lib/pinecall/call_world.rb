@@ -10,8 +10,8 @@ module Pinecall
   # State is reduced from received entries; each verb is one wire command. No LiveKit access by
   # design: a missing capability should become a new command of the wire.
   class CallWorld
-    attr_reader :id, :contact, :from, :to, :channel, :direction, :caller, :metadata, :medium, :room, :turns, :today,
-                :claimed
+    attr_reader :id, :contact, :from, :to, :channel, :direction, :caller, :metadata, :notes, :medium, :room, :turns,
+                :today, :claimed
 
     # `send` puts one command on the wire for this call; `searching` asks the gateway to search for
     # it. Both are supplied by the bridge. `today` is the day the call opened, YYYY-MM-DD. `medium` is
@@ -19,9 +19,10 @@ module Pinecall
     # `to` is the number called, or the agent a visitor reached; `direction` is `inbound` when the public
     # reached the agent and `outbound` when it dialled; `caller` is who the platform knows is on the line
     # (`id`, `name`, `phone`, `email`), nil when nobody is named; `metadata` is what the call was opened with,
-    # such as a token's, `{}` when none.
+    # such as a token's, `{}` when none; `notes` is what an app left for whoever is on the line (`step.note`),
+    # `call.notes[:aviso]`, and a note left while the call runs is there at once.
     def initialize(id:, contact: nil, from: nil, to: nil, channel: nil, direction: nil, caller: nil, metadata: nil,
-                   medium: nil, today: Time.now.strftime("%Y-%m-%d"), claimed: nil, searching: nil, &send)
+                   notes: nil, medium: nil, today: Time.now.strftime("%Y-%m-%d"), claimed: nil, searching: nil, &send)
       @id = id
       @contact = contact
       @from = from
@@ -30,6 +31,7 @@ module Pinecall
       @direction = direction
       @caller = caller
       @metadata = metadata || {}
+      @notes = (notes || {}).dup
       @medium = (medium || (Rules::WRITTEN.include?(channel.to_s) ? "text" : "voice")).to_s
       @today = today
       @claimed = claimed
@@ -191,6 +193,7 @@ module Pinecall
       when "turn.user" then remember("user", data, at)
       when "turn.agent" then remember("agent", data, at).tap { @waiting.settle(:spoken, true) }
       when "call.claimed" then @claimed = data[:code].to_s
+      when "contact.noted" then @notes = Client::Call.noted(@notes, data)
       when "call.transferred" then @waiting.settle(:transfers, transferred(data))
       when "attention.answered" then @waiting.settle(:asks, Attended.new(ok: data[:ok] == true, by: data[:by], error: data[:error]))
       when "call.ended" then @waiting.end_all

@@ -63,6 +63,7 @@ async def open_call(body: OpenCallRequest, actor: WorkerKey, live: TheLive, sess
         disclosure=opened.disclosure,
         recording_notice=opened.recording_notice,
         history=opened.history,
+        notes=dict(opened.notes),
     )
 
 

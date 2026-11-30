@@ -90,7 +90,7 @@ async def erase_call(session: AsyncSession, erasing: Erasing, scope: Scope, call
 
 # A person's "delete my data": what they said on every call of the env, and what was kept of them.
 async def erase_contact(session: AsyncSession, erasing: Erasing, scope: Scope, contact: str, *, by: str) -> Erasure:
-    """Erase a contact in the env: every call they were on and every fact kept of them."""
+    """Erase a contact in the env: every call they were on, every fact kept of them, every note left for them."""
     async with without_timeouts(session):
         owned = await calls.list_logs_of_contact(session, scope.org, scope.env, contact)
         live_now = next((log.call for log in owned if not log.sealed), None)

@@ -38,6 +38,8 @@ export class Call {
   claimed: string | null = null;
   /** What the call was opened with and sealed, such as a token's `metadata`; empty when none. */
   metadata: Record<string, unknown> = {};
+  /** What an app left for the caller (`step.note`), key by key: as the call opened, and each note left while it runs. */
+  notes: Record<string, unknown> = {};
   /** The app state as last set here or reported by `state.changed`. */
   state: Record<string, unknown> = {};
   /**
@@ -183,6 +185,15 @@ export class Call {
       case "call.claimed":
         this.claimed = event.data.code;
         return;
+      // A note left (or dropped, `data` null) for the contact while the call runs.
+      case "contact.noted":
+        if (event.data.data === null || event.data.data === undefined) {
+          const { [event.data.key]: _dropped, ...rest } = this.notes;
+          this.notes = rest;
+        } else {
+          this.notes = { ...this.notes, [event.data.key]: event.data.data };
+        }
+        return;
       default:
         return;
     }
@@ -195,6 +206,7 @@ export class Call {
     caller: Camel<Contact> | null;
     run?: string | null | undefined;
     metadata?: Record<string, unknown> | null | undefined;
+    notes?: Record<string, unknown> | null | undefined;
   }): void {
     this.channel = line.channel;
     this.from = line.from;
@@ -202,6 +214,7 @@ export class Call {
     this.contact = line.caller;
     this.run = line.run ?? null;
     this.metadata = line.metadata ?? {};
+    this.notes = { ...(line.notes ?? {}) };
   }
 }
 

@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from runtime.exceptions import ValidationError
+from runtime.kit.text import Json
 from runtime.wire.base import Command, WireModel
 from runtime.wire.declaration import AgentConfig
 from runtime.wire.parts import Contact, Route, StateCause, Supervisor, ToolResult, ToolSpec, TransferMode
@@ -343,8 +344,9 @@ COMMANDS: dict[str, type[WireModel]] = {
 
 # The gateway's own words to whatever runs a call, sent on the call's command stream as a command is and
 # never an app's: neither is in COMMANDS, so a socket refuses them and no app can say them in the
-# gateway's name. The caller's own hang-up, said at the gateway; the call taking its stages anew; and a
-# tool's answer sent, said after every command the app sent before it.
+# gateway's name. The caller's own hang-up, said at the gateway; the call taking its stages anew; a
+# tool's answer sent, said after every command the app sent before it; and a note an app left for the
+# contact on the call.
 class CallerHungUp(WireModel):
     """The caller hung up: whatever runs the call ends it now."""
 
@@ -361,11 +363,19 @@ class ToolSettled(WireModel):
     call_id: str
 
 
-type Signal = CallerHungUp | StagesChanged | ToolSettled
-SIGNALS: dict[str, type[CallerHungUp] | type[StagesChanged] | type[ToolSettled]] = {
+class NoteForTheCall(WireModel):
+    """An app left a note for the contact on the call, or dropped one (`data` null): the call writes it on its log."""
+
+    key: str
+    data: Json = None
+
+
+type Signal = CallerHungUp | StagesChanged | ToolSettled | NoteForTheCall
+SIGNALS: dict[str, type[CallerHungUp] | type[StagesChanged] | type[ToolSettled] | type[NoteForTheCall]] = {
     "caller.hung_up": CallerHungUp,
     "stages.changed": StagesChanged,
     "tool.settled": ToolSettled,
+    "contact.noted": NoteForTheCall,
 }
 
 

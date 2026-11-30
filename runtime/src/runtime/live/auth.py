@@ -40,6 +40,8 @@ StagesKey = Annotated[Actor, Depends(Authenticator(KeyScope.pipeline, KeyScope.a
 CallsKey = Annotated[Actor, Depends(Authenticator(KeyScope.calls))]
 KnowledgeKey = Annotated[Actor, Depends(Authenticator(KeyScope.knowledge))]
 MemoryKey = Annotated[Actor, Depends(Authenticator(KeyScope.memory))]
+# A note is left by an app (its key, or a flow of it) and read or dropped by the key that keeps contacts too.
+NotesKey = Annotated[Actor, Depends(Authenticator(KeyScope.app, KeyScope.memory))]
 EvalsKey = Annotated[Actor, Depends(Authenticator(KeyScope.evals))]
 
 # The most a room event of LiveKit's weighs.

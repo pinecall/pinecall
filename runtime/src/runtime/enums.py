@@ -290,6 +290,7 @@ class StepKind(StrEnum):
     template = "template"
     extract = "extract"
     seen = "seen"
+    note = "note"
 
 
 class AppKind(StrEnum):

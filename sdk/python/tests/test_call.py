@@ -11,6 +11,7 @@ from pinecall._answers import NO_ANSWER, THE_CALL_ENDED
 from pinecall.client import Found
 from pinecall.wire._names import JsonObject
 from pinecall.wire.events import EVENTS
+from pinecall.wire.events_call import ContactNoted
 from pinecall.wire.frames import WireModel
 from pinecall.wire.parts import Contact
 
@@ -195,6 +196,15 @@ def test_a_call_says_who_and_where_and_what_it_was_opened_with() -> None:
         "+34600",
         "ana@example.com",
     )
+
+
+def test_a_call_opens_with_its_notes_and_takes_one_left_or_dropped_while_it_runs() -> None:
+    world = CallWorld(CallLine(id="CA_2", notes={"aviso": {"codigo": "DAP3705152"}}))
+    assert world.notes == {"aviso": {"codigo": "DAP3705152"}}
+    world.take(ContactNoted(key="origen", data="zonaprop"), 0.0)
+    assert world.notes == {"aviso": {"codigo": "DAP3705152"}, "origen": "zonaprop"}
+    world.take(ContactNoted(key="aviso", data=None), 0.0)
+    assert world.notes == {"origen": "zonaprop"}
 
 
 def test_a_call_nobody_named_has_no_caller_and_empty_metadata() -> None:

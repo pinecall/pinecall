@@ -1,6 +1,17 @@
 # Changelog
 
 ## Unreleased
+- **An app leaves a note for a contact, and their next conversation opens with it.** `PUT
+  /v1/contacts/{contact}/notes/{key}` `{data, for_s}` (any JSON of 16 KB at most, 90 days at most), `GET …/notes`,
+  `DELETE …/notes/{key}`, and a flow's step `note` `{to, key, data, for_s}`. The contact is named one way (a number in
+  E.164, an address lowercased); `contact_notes` (migration 000044) keeps one note per key, by org, env and holder,
+  with row-level security, taken by an erasure of the contact. A call opened with the contact (the number or address
+  that called, or the contact's id, phone or email) carries what stands in `call.started.notes`, read as its opening
+  is kept, so a worker's call is told it in the open's answer (`notes`) and a gateway that serves it again reads it
+  there. A note left or dropped while the contact is on a call reaches it once committed, whichever gateway runs it,
+  as the gateway's signal `contact.noted`, written on the call's log as the entry `contact.noted` `{key, data}`. The
+  public projection drops both. A released SDK (0.11.54 or before) refuses a `call.started` that carries `notes`:
+  an org that leaves notes reads them from 0.11.55.
 - **A run keeps what its function returned, and a flow asks whether a run passed here already.** `POST
   /v1/apps/{app}/runs/{run}/end` takes `result` (16 KB of JSON at most), kept on the run and answered by the list:
   what came of each run, said by the flow itself. The step `seen` `{key, within_s?}` marks a key of the app's own

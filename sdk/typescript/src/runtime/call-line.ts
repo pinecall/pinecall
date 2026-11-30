@@ -16,7 +16,7 @@ export function hookCall(call: SdkCall): HookCall {
 
 // Adds what hookCall lacks: without it `this.call.today` or `this.call.to` is undefined.
 export function callLine(call: SdkCall): CallLine {
-  const line: CallLine = { ...hookCall(call), today: call.today, claimed: call.claimed, metadata: call.metadata };
+  const line: CallLine = { ...hookCall(call), today: call.today, claimed: call.claimed, metadata: call.metadata, notes: call.notes };
   if (call.to !== null) line.to = call.to;
   if (call.direction !== null) line.direction = call.direction;
   if (call.contact !== null) line.caller = call.contact;

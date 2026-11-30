@@ -252,12 +252,14 @@ module Pinecall
     attr_reader direction: String?
     attr_reader caller: Hash[Symbol, untyped]?
     attr_reader metadata: Hash[Symbol, untyped]
+    attr_reader notes: Hash[Symbol, untyped]
     attr_reader medium: String
     attr_reader today: String
     attr_reader claimed: String?
     attr_accessor cause: Hash[Symbol, untyped]?
     def initialize: (id: String, ?contact: String?, ?from: String?, ?to: String?, ?channel: String?, ?direction: String?,
-                     ?caller: Hash[Symbol, untyped]?, ?metadata: Hash[Symbol, untyped]?, ?medium: String?, ?today: String,
+                     ?caller: Hash[Symbol, untyped]?, ?metadata: Hash[Symbol, untyped]?, ?notes: Hash[Symbol, untyped]?,
+                     ?medium: String?, ?today: String,
                      ?claimed: String?, ?searching: (^(String, Integer?) -> Array[Hash[Symbol, untyped]])?) { (String, Hash[Symbol, untyped]) -> untyped } -> void
     def say: (String, **untyped) -> bool
     def reply: (String, **untyped) -> bool
@@ -347,8 +349,10 @@ module Pinecall
       attr_reader medium: String?
       attr_reader direction: String?
       attr_reader metadata: Hash[Symbol, untyped]
+      attr_reader notes: Hash[Symbol, untyped]
       attr_reader today: String
       attr_accessor status: String
+      def self.noted: (Hash[Symbol, untyped], Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
       attr_accessor channel: String?
       attr_accessor from: String?
       attr_accessor to: String?
@@ -566,6 +570,7 @@ module Pinecall
       def wait_for: (String, ?match: Hash[Symbol, untyped]?, ?within: String?) -> Hash[Symbol, untyped]?
       def run: [T] () { () -> T } -> T
       def emit: (String, ?Hash[Symbol, untyped]) -> nil
+      def note: (String, String, untyped, **untyped) -> nil
     end
   end
 

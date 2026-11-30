@@ -1,6 +1,6 @@
 """The live side's parts: one of each thing a call served here reaches, built once and handed to its use cases."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 import httpx
@@ -12,6 +12,7 @@ from runtime.calls.log import Feeds, Logs, Store
 from runtime.config import Settings
 from runtime.fleet import service as fleet
 from runtime.kit.crypto import Vault
+from runtime.kit.tasks import Tasks
 from runtime.knowledge import service as knowledge
 from runtime.live.holders import Holders
 from runtime.live.peers import Owners
@@ -52,6 +53,8 @@ class LiveParts:
     # What finds the embedder a lookup and a hang-up's memory run on: the box's, read off the providers
     # row each time it is asked, so a row edited applies from the next turn.
     find_embedder: knowledge.FindEmbedder
+    # A note told to the calls going on with its contact, once the note is committed: held until told.
+    noting: Tasks = field(default_factory=lambda: Tasks("a note told to live calls"))
 
     @property
     def now(self) -> datetime:

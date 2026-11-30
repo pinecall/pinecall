@@ -38,7 +38,7 @@ async def erase_call(
 async def erase_contact(
     contact: str, actor: TeamKey, recordings: TheRecordings, logs: TheLogs, session: Session
 ) -> schemas.ErasureRow:
-    """Erase a contact in the env: every call they were on and every fact kept of them."""
+    """Erase a contact in the env: every call they were on, every fact kept of them, every note left for them."""
     erasing = erasure.Erasing(recordings, logs)
     erased = await erasure.erase_contact(session, erasing, actor.scope, contact, by=actor.asked_by)
     return schemas.ErasureRow.of(erased)

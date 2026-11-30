@@ -169,7 +169,7 @@ module Pinecall
       searching = ->(query, k) { client.search(call.id, query, k:) }
       CallWorld.new(id: call.id, contact: call.contact&.dig(:id) || call.from, from: call.from, to: call.to,
                     channel: call.channel, direction: call.direction, caller: call.contact, metadata: call.metadata,
-                    medium: call.medium, today: call.today, claimed: call.claimed, searching:) do |type, data|
+                    notes: call.notes, medium: call.medium, today: call.today, claimed: call.claimed, searching:) do |type, data|
         call.command(type, data)
       end
     end

@@ -14,7 +14,7 @@ from pinecall import _app_work, _config
 from pinecall._app_work import AppDoor, KeptRun, StepKind
 from pinecall._step_answers import Called, ExtractRefused, Templated, Texted, templated_of
 from pinecall.errors import DeclarationRefused, PinecallError
-from pinecall.wire._names import JsonObject
+from pinecall.wire._names import Json, JsonObject
 
 _T = TypeVar("_T")
 
@@ -290,6 +290,15 @@ class Step:
             asked["within_s"] = seconds_of(within)
         said = cast("JsonObject", await self._waited("seen", asked) or {})
         return said.get("seen") is True
+
+    async def note(self, to: str, key: str, data: Json, *, for_: str) -> None:
+        """Leave a note for whoever writes or calls from `to`, until it ends.
+
+        `await step.note(phone, "aviso", notice, for_="30d")`: their next conversation opens with it
+        as `self.call.notes["aviso"]`, and one going on now is told it at once. The same key written
+        again replaces it; `for_` is 90 days at most, the data any JSON of 16 KB at most.
+        """
+        await self._waited("note", {"to": to, "key": key, "data": data, "for_s": seconds_of(for_)})
 
     async def run(self, effect: Callable[[], _T | Awaitable[_T]]) -> _T:
         """Run something once: what it returned is kept, and read back instead of run again."""

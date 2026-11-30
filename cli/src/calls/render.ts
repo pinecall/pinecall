@@ -294,6 +294,8 @@ function entryReading(entry: Entry): string {
       return `${words(folded(data["reason"] ?? "ended"))}${typeof data["duration_s"] === "number" ? ` · ${duration(data["duration_s"])}` : ""}`;
     case "state.changed":
       return cut(stateLine(data));
+    case "contact.noted":
+      return data["data"] === null || data["data"] === undefined ? `the app dropped its note ${String(data["key"])}` : cut(`the app left a note, ${String(data["key"])}: ${folded(formatPairs(data["data"]))}`);
     case "prompt.changed":
       return `${String(data["name"] ?? "")} · ${String(data["chars"] ?? 0)} chars`;
     case "tools.changed": {

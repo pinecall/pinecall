@@ -179,6 +179,16 @@ module Pinecall
         (waited("seen", asked) || {})[:seen] == true
       end
 
+      # Leave a note for whoever writes or calls from `to`, until it ends: `step.note(phone, "aviso", notice,
+      # for: "30d")`. Their next conversation opens with it as `call.notes[:aviso]`, and one going on now is told
+      # it at once. The same key written again replaces it; `for:` is 90 days at most, the data any JSON of 16 KB.
+      def note(to, key, data, **lasting)
+        raise ArgumentError, "a note says for how long it stands: for: \"30d\"" unless lasting.key?(:for)
+
+        waited("note", { to:, key:, data:, for_s: Flow.seconds_of(lasting.fetch(:for)) })
+        nil
+      end
+
       # Have a model read words into an object, outside any call, with no agent: `schema` is a JSON Schema of an
       # object, `model:` is `vendor/model` (unsaid, the platform's own). The request counts as one written turn of
       # the org, and what it spent is listed in its usage under the app.

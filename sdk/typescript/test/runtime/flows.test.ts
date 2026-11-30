@@ -178,6 +178,20 @@ describe("a run", () => {
     expect(answers).toEqual([true, false]);
   });
 
+  it("leaves a note for a contact, over as it is written and never left twice", async () => {
+    const notice = flow("notice", async (lead, step) => {
+      await step.note(String(lead["phone"]), "aviso", { codigo: "DAP3705152", escribio_primero: true }, { for: "30d" });
+      await step.sleep("1h");
+    });
+    const run = await started(kept.door, notice, "mail-1", { phone: "+5491155550199" });
+    expect(await advance(kept.door, notice, run, slugOf)).toEqual({ status: "parked" });
+    kept.runs.get(run.id)!.status = "ready";
+    await advance(kept.door, notice, kept.runs.get(run.id)!, slugOf);
+    const steps = kept.runs.get(run.id)!.steps;
+    expect(steps.map((step) => step.kind)).toEqual(["note", "sleep"]);
+    expect(steps[0]).toMatchObject({ asked: { to: "+5491155550199", key: "aviso", data: { codigo: "DAP3705152", escribio_primero: true }, for_s: 2592000 } });
+  });
+
   it("keeps what its function returned, and is told of its run", async () => {
     const about: string[] = [];
     const notice = flow("notice", async (_lead, _step, run) => {

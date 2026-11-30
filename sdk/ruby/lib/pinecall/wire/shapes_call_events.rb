@@ -101,7 +101,12 @@ module Pinecall
           medium: { kind: :ref, ref: "Medium", null: true },
           state: { kind: :json },
           today: { kind: :str, null: true },
-          metadata: { kind: :json }
+          metadata: { kind: :json },
+          notes: { kind: :json }
+        }.freeze,
+        "ContactNoted" => {
+          key: { kind: :str, required: true },
+          data: { kind: :any }
         }.freeze,
         "CallSummary" => {
           reason: { kind: :ref, ref: "EndReason", required: true },

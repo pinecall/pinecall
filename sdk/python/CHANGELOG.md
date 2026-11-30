@@ -3,7 +3,7 @@
 ## Unreleased
 - **`step.seen(key, within="30d")`: whether another run passed here already**, marked as it is asked of; a mark of a run that failed does not count. **What a flow's function returns is kept on its run**, as what came of it. **`step.template(…, retry=(3, "10m"))`** tries again while what refused the send may pass (`Templated.transient`).
 - **`app.agent(Agent)`: an agent the app holds with no line**, for its flows: one they call, text or send a template with.
-- **`await step.extract(text, Schema, instructions=..., model=...)`: a model reads words into an object, with no agent.** It counts as one written turn of the org and its spend is listed in the org's usage under the app; no call is opened; the answer is read into the pydantic model, and `ExtractRefused` says what refused it.
+- **`await step.extract(text, Schema, instructions=..., model=...)`: a model reads words into an object, with no agent.** It counts as one written turn of the org and its spend is listed in the org's usage under the app; no call is opened; the answer is read into the pydantic model, and `ExtractRefused` says what refused it. **`await step.note(phone, "aviso", notice, for_="30d")` leaves a note for whoever writes or calls from a number**: their next conversation opens with it as `self.call.notes["aviso"]`, and one going on is told it at once (`contact.noted`); a gateway at this release, and an SDK at this release to read a `call.started` that carries notes.
 
 ## 0.11.54 — Messenger and Instagram are channels an agent answers; a WhatsApp template from every surface, its words opening the conversation (2026-11-27)
 - **Two channels: `messenger` and `instagram`.** A call's `channel` may be a Facebook Page's Messenger or the Instagram account

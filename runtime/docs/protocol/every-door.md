@@ -144,9 +144,12 @@ took) and FastAPI's own schema and its readers (`/openapi.json`, `/v1/docs`, `/v
 | `POST` | `/v1/codes` | talk | Four digits for a caller to key, the number to call, and a token that asks after them. |
 | `GET` | `/v1/codes/{code}` | — | How the code stands; with ?wait=1, held up to 25 s for a call to key it; with the code's own token alone, a key is `403`. |
 | `POST` | `/v1/contacts/memory/eval` | memory | A memory golden asked of the ranking a call reads, on facts it writes and forgets. |
-| `DELETE` | `/v1/contacts/{contact}` | team | Erase a contact in the environment: every call they were on and every fact kept of them. |
+| `DELETE` | `/v1/contacts/{contact}` | team | Erase a contact in the environment: every call they were on, every fact kept of them, every note left for them. |
 | `DELETE` | `/v1/contacts/{contact}/memory` | memory | Every fact of the contact deleted, history included; zero is an answer, not a 404. |
 | `GET` | `/v1/contacts/{contact}/memory` | memory | Every fact ever kept of the contact, current first. |
+| `GET` | `/v1/contacts/{contact}/notes` | app · memory | The notes that stand for the contact, oldest written first. |
+| `DELETE` | `/v1/contacts/{contact}/notes/{key}` | app · memory | The note under this key gone, and the calls going on with the contact told; zero is an answer, not a 404. |
+| `PUT` | `/v1/contacts/{contact}/notes/{key}` | app · memory | Leave a note for the contact under this key, `{data, for_s}`: their next call opens with it, and one going on now is told it. |
 | `GET` | `/v1/evals/calibration` | evals | Each judge's agreement with the labels on the key's environment's calls, one agent's or all. |
 | `POST` | `/v1/evals/calibration` | evals | Keep what one judge should have answered on a finished call, replacing the last label. |
 | `POST` | `/v1/evals/caller` | evals | The persona's next line on the call so far, improvised by its model. |

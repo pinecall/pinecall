@@ -8,7 +8,7 @@ from typing import TypeVar, cast
 from pinecall import _answers
 from pinecall._answers import Answer, Attended, Transferred, Waiting
 from pinecall._asking import Asked
-from pinecall._calls import interruptible
+from pinecall._calls import interruptible, noted
 from pinecall._room import History, Participant, Room, Seat, Turn
 from pinecall._rules import WRITTEN
 from pinecall.client import Found
@@ -29,7 +29,13 @@ from pinecall.wire.commands import (
     CallUnhold,
     RoomSend,
 )
-from pinecall.wire.events_call import AttentionAnswered, CallClaimed, CallEnded, CallTransferred
+from pinecall.wire.events_call import (
+    AttentionAnswered,
+    CallClaimed,
+    CallEnded,
+    CallTransferred,
+    ContactNoted,
+)
 from pinecall.wire.events_turn import AgentTurnEnded, UserTurnEnded
 from pinecall.wire.frames import WireModel
 from pinecall.wire.parts import Contact, TransferMode
@@ -80,6 +86,7 @@ class CallLine:
     direction: Direction | None = None
     caller: Contact | None = None
     metadata: JsonObject = field(default_factory=JsonObject)
+    notes: JsonObject = field(default_factory=JsonObject)
     medium: Medium | None = None
     today: str | None = None
     claimed: str | None = None
@@ -111,6 +118,12 @@ class CallWorld:
         """Who is on the line as far as the platform knows: `name`, `phone`, `email`; or None."""
         self.metadata = line.metadata
         """What the call was opened with and sealed, as a token's `metadata`; empty when none."""
+        self.notes: JsonObject = dict(line.notes)
+        """What an app left for whoever is on the line (`step.note`), key by key.
+
+        `self.call.notes["aviso"]`: read as the call opened, and a note left while it runs is here
+        at once; empty when nothing stands.
+        """
         self.medium: Medium = line.medium or ("text" if line.channel in WRITTEN else "voice")
         self.today = line.today
         """The day the call opened, `YYYY-MM-DD`."""
@@ -266,15 +279,9 @@ class CallWorld:
 
     def take(self, event: WireModel, at: float) -> None:
         """Fold one of the call's entries into the room, the turns, and the verbs still waiting."""
-        if isinstance(event, ParticipantJoined):
-            self.room.joined(Participant(event.identity, event.kind, event.name, at))
-        elif isinstance(event, ParticipantLeft):
-            self.room.left(event.identity)
-        elif isinstance(event, ParticipantSpeaking):
-            self.room.speaking(event.identity, speaking=event.speaking)
-        elif isinstance(event, CallClaimed):
-            self.claimed = event.code
-        elif isinstance(event, UserTurnEnded):
+        if self._took_as_a_fact(event, at):
+            return
+        if isinstance(event, UserTurnEnded):
             self.history.took(Turn("user", event.text, event.speech_id, interrupted=False, at=at))
         elif isinstance(event, AgentTurnEnded):
             self.history.took(Turn("agent", event.text, event.speech_id, event.interrupted, at))
@@ -288,6 +295,22 @@ class CallWorld:
             self._speaking.settle(False)  # noqa: FBT003 - the call ended first
             self._transfers.settle(Transferred("", None, ok=False, error=_answers.THE_CALL_ENDED))
             self._asks.settle(Attended(ok=False, by=None, error=_answers.THE_CALL_ENDED))
+
+    def _took_as_a_fact(self, event: WireModel, at: float) -> bool:
+        """Fold an entry that changes what the call is (room, code, notes); whether it was one."""
+        if isinstance(event, ParticipantJoined):
+            self.room.joined(Participant(event.identity, event.kind, event.name, at))
+        elif isinstance(event, ParticipantLeft):
+            self.room.left(event.identity)
+        elif isinstance(event, ParticipantSpeaking):
+            self.room.speaking(event.identity, speaking=event.speaking)
+        elif isinstance(event, CallClaimed):
+            self.claimed = event.code
+        elif isinstance(event, ContactNoted):
+            self.notes = noted(self.notes, event)
+        else:
+            return False
+        return True
 
 
 def nowhere(*_: object) -> None:

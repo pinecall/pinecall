@@ -26,6 +26,7 @@ from runtime.wire.commands import (
     CallUnhold,
     CallUnmute,
     EndVerb,
+    NoteForTheCall,
     ParticipantMute,
     ParticipantRemove,
     PromptSet,
@@ -206,6 +207,9 @@ async def take(session: Session, command: Command, *, restage: Restage | None = 
             # says is true already, since the commands before it were taken in order.
             case ToolSettled():
                 pass
+            # Written on the call's log, which is how the app hears it: its `call.notes` takes the key.
+            case NoteForTheCall(key=key, data=data):
+                await session.call.writing.write("contact.noted", wire.ContactNoted(key=key, data=data))
             case None:
                 await apply(session, command_of_a_call(command))
     except PinecallError as refused:

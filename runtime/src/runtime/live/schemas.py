@@ -1,5 +1,6 @@
-"""The bodies of the live side's endpoints, a family after another: tokens, codes, seats, verbs, a chat, apps, lines."""
+"""The bodies of the live side's endpoints, family by family: tokens, codes, seats, verbs, chat, apps, lines, notes."""
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import ConfigDict, Field, TypeAdapter
@@ -10,6 +11,7 @@ from runtime.enums import Channel, Env
 from runtime.exceptions import ValidationError
 from runtime.kit.schemas import Row, Schema
 from runtime.kit.text import Json, JsonObject
+from runtime.wire.flows import LONGEST_NOTE_S
 from runtime.wire.parts import Projection
 
 # ── tokens ──
@@ -332,3 +334,35 @@ class ForgottenPhones(Row):
     """The phones a person's scope no longer takes rings from."""
 
     forgot: list[str]
+
+
+# ── notes ──
+
+
+class NoteRequest(Schema):
+    """What a note holds, any JSON, and for how many seconds it stands."""
+
+    data: Json
+    for_s: int = Field(ge=1, le=LONGEST_NOTE_S)
+
+
+class NoteRow(Row):
+    """One note as it stands: its contact as notes name it, its key, its data, and when it was written and ends."""
+
+    contact: str
+    key: str
+    data: Json
+    written_at: datetime
+    until: datetime
+
+
+class NoteList(Row):
+    """The notes that stand for a contact, oldest written first."""
+
+    notes: list[NoteRow]
+
+
+class NoteDropped(Row):
+    """Whether a note stood under the key, and is gone."""
+
+    dropped: bool

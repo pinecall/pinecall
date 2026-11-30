@@ -349,6 +349,7 @@ call.id  call.from  call.to  call.channel  call.medium  call.today
 call.direction    # "inbound" when the public reached the agent, "outbound" when the agent dialled
 call.caller       # who the platform knows is on the line: { id:, name:, phone:, email: }, nil when nobody is named
 call.metadata     # what the call was opened with, such as a token's metadata: {} when none
+call.notes        # what an app left for whoever is on the line (step.note): { aviso: {…} }, {} when none
 ```
 
 `transfer` and `attention` block the tool that called them until the log answers — `ok: false`

@@ -223,11 +223,16 @@ async def test_a_key_is_seen_by_the_next_run_and_free_again_once_its_run_failed(
 async def test_a_mark_older_than_the_time_asked_counts_no_more(
     gateway: Gateway, tenant: Tenant, sessions: async_sessionmaker[AsyncSession]
 ) -> None:
-    key = "+5491131258777 DAP5899325"
+    # A key of this test alone, aged alone: the tests of one module run side by side on one database.
+    key = "+5491131258777 DAP7249564"
     first, second, third = [await _started(gateway, tenant, key=f"mail-{n}") for n in (1, 2, 3)]
     assert (await _seen(gateway, tenant, first, {"key": key}))["seen"] is False
     async with sessions.begin() as session:
-        await session.execute(update(FlowMark).values(marked_at=now() - timedelta(days=31)))
+        await session.execute(
+            update(FlowMark)
+            .where(FlowMark.org == tenant.org, FlowMark.key == key)
+            .values(marked_at=now() - timedelta(days=31))
+        )
     assert (await _seen(gateway, tenant, second, {"key": key, "within_s": 3600 * 24 * 365}))["seen"] is True
     assert (await _seen(gateway, tenant, third, {"key": key, "within_s": 3600 * 24 * 30}))["seen"] is False
 
@@ -255,3 +260,27 @@ async def test_a_cancelled_run_stays_cancelled_and_is_listed_by_its_status(gatew
     assert (await _post(gateway, tenant, f"/runs/{run}/end", {"status": "done"}))["status"] == "cancelled"
     listed = (await gateway.http.get(f"{APP}/runs", params={"status": "cancelled"}, headers=tenant.person)).json()
     assert [one["id"] for one in listed["runs"]] == [run]
+
+
+@needs_the_services
+async def test_a_note_step_leaves_a_note_for_the_contact_that_the_notes_door_reads(
+    gateway: Gateway, tenant: Tenant
+) -> None:
+    """What a flow read of a notice stands for whoever writes from the number, until it ends; a bad one is refused."""
+    run = await _started(gateway, tenant)
+    asked = {"to": "+54 9 11 5555-0199", "key": "aviso", "data": {"codigo": "DAP3705152"}, "for_s": 3600}
+    await _post(gateway, tenant, f"/runs/{run}/steps", {"seq": 1, "kind": "note", "asked": asked})
+    read = (await gateway.http.get(f"{APP}/runs/{run}", headers=tenant.person)).json()
+    [step] = read["steps"]
+    assert step["kind"] == "note" and step["over"] is True and step["result"]["noted"] is True
+    listed = await gateway.http.get("/v1/contacts/+5491155550199/notes", headers=tenant.person)
+    assert listed.status_code == 200, listed.text
+    assert [(one["contact"], one["key"], one["data"]) for one in listed.json()["notes"]] == [
+        ("+5491155550199", "aviso", {"codigo": "DAP3705152"})
+    ]
+    refused = await gateway.http.post(
+        f"{APP}/runs/{run}/steps",
+        json={"seq": 2, "kind": "note", "asked": {"to": "+5491155550199", "key": "aviso", "data": 1, "for_s": 0}},
+        headers=tenant.person,
+    )
+    assert refused.status_code == 400 and "a note step asks {to, key, data, for_s}" in refused.text

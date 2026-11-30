@@ -139,6 +139,7 @@ Media is up: the caller and the agent can hear each other, or the text session i
 | `state` | `object` | no | The state the call opens in, when whoever opened it asked for one: a golden, a persona, or `?state=` on the chat endpoint. The app applies it after its call hook and before the first render. Absent otherwise: the call opens in the class's own state. |
 | `today` | `string | null` | no | The day the call runs in, `YYYY-MM-DD`, when a golden pinned one (`today` in the golden): the model is told that day, and the app reads it here rather than off `started_at`. Absent on every other call, which runs on the day `started_at` falls on. |
 | `metadata` | `object` | no | What the call was opened with and sealed: the `metadata` of the token a page minted (`POST /v1/tokens`) or of the dial, as sent. The app reads it as `call.metadata`; the public projection drops it. Absent when the call was opened with none. |
+| `notes` | `object` | no | What an app left for the caller (a flow's `step.note`, `PUT /v1/contacts/{contact}/notes/{key}`), key by key, read as the call opened by every name the call knows them by: the number or address that called, and the contact's id, phone and email. The app reads it as `call.notes`; a note left while the call runs comes as `contact.noted`. The public projection drops it. Absent when nothing stands. |
 
 ### `call.summary`
 

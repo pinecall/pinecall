@@ -1,5 +1,6 @@
 """Flows' dependencies: the app a path names, who may read its runs, and the dial of a call step."""
 
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import Depends
@@ -58,7 +59,7 @@ def holders_of(parts: TheLive) -> Holders:
 
 
 # A text step writes as the text endpoint does, on the threads this gateway keeps; a template step as the
-# template endpoint does.
+# template endpoint does; a note step as the notes endpoint does.
 def live_side_of(parts: TheLive, threads: TheWhatsappThreads) -> LiveSide:
     """What a step reaches of the live side, bound to what serves calls and threads on this gateway."""
 
@@ -73,7 +74,10 @@ def live_side_of(parts: TheLive, threads: TheWhatsappThreads) -> LiveSide:
     async def extract(session: AsyncSession, scope: Scope, asked: live.Extracting) -> JsonObject:
         return await live.extract(session, parts, scope, asked)
 
-    return LiveSide(holders_of(parts), dial_of(parts), text, template, extract)
+    async def note(session: AsyncSession, scope: Scope, noting: live.Noting) -> datetime:
+        return (await live.note_contact(session, parts, scope, noting)).until
+
+    return LiveSide(holders_of(parts), dial_of(parts), text, template, extract, note)
 
 
 TheLiveSide = Annotated[LiveSide, Depends(live_side_of)]

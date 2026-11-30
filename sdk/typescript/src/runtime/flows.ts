@@ -138,6 +138,13 @@ export interface Step {
    * The first run to ask marks the key and is told false. A mark of a run that failed or was cancelled does not count.
    */
   seen(key: string, options?: { within?: string }): Promise<boolean>;
+  /**
+   * Leave a note for whoever writes or calls from a number or an address, until it ends:
+   * `await step.note(phone, "aviso", notice, { for: "30d" })`. Their next conversation opens with it as
+   * `this.call.notes["aviso"]`, and one going on now is told it at once. The same key written again replaces it;
+   * `for` is 90 days at most, and the data any JSON of 16 KB at most.
+   */
+  note(to: string, key: string, data: unknown, options: { for: string }): Promise<void>;
   /** Run something once: what it returned is kept, and read back instead of run again. */
   run<T>(effect: () => T | Promise<T>): Promise<T>;
   /** Send an event to the app. */
@@ -271,7 +278,7 @@ export async function advance(door: AppDoor, of: Flow, run: KeptRun, slugOf: (ag
     return before;
   };
   // A step that waits: written, and the function left there unless the gateway answered it at once.
-  const waited = async (kind: "sleep" | "wait" | "call" | "text" | "template" | "extract" | "seen", asked: Data): Promise<unknown> => {
+  const waited = async (kind: "sleep" | "wait" | "call" | "text" | "template" | "extract" | "seen" | "note", asked: Data): Promise<unknown> => {
     const before = written(kind);
     if (before?.over === true) return before.result;
     if (before !== undefined) throw new Parked();
@@ -333,6 +340,10 @@ export async function advance(door: AppDoor, of: Flow, run: KeptRun, slugOf: (ag
       const within = options.within === undefined ? {} : { within_s: secondsOf(options.within) };
       const answered = ((await waited("seen", { key, ...within })) ?? {}) as Data;
       return answered["seen"] === true;
+    },
+    // Over as it is answered: the note is kept, and a call going on with the contact is told it at once.
+    note: async (to, key, data, options) => {
+      await waited("note", { to, key, data, for_s: secondsOf(options.for) });
     },
     run: async <T>(effect: () => T | Promise<T>): Promise<T> => {
       const before = written("run");

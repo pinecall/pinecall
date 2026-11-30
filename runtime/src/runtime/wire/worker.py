@@ -429,6 +429,8 @@ class OpenCallResponse(WireModel):
     recording_notice: str | None = None
     # The turns of the call this one continues, oldest first; empty for a call of its own.
     history: list[Entry] = Field(default_factory=list[Entry])
+    # What an app left for the caller, key by key: the call.started the worker writes carries it.
+    notes: dict[str, Any] = Field(default_factory=dict[str, Any])
 
 
 class TakenUpResponse(WireModel):

@@ -55,6 +55,24 @@ async def test_a_key_is_seen_once_another_run_that_stands_marked_it(
     assert asked == {"key": "+5491131258777 DAP5899325", "within_s": 2592000}
 
 
+async def test_a_note_is_left_for_a_contact_as_it_is_written(door: AppDoor, kept: KeptApp) -> None:
+    @flow("notice")
+    async def notice(lead: JsonObject, step: Step) -> None:
+        notice: JsonObject = {"codigo": "DAP3705152", "escribio_primero": True}
+        await step.note(str(lead["phone"]), "aviso", notice, for_="30d")
+
+    run = await started(door, notice, "mail-1", {"phone": "+5491155550199"})
+    assert (await advance(door, notice, run, _slug_of)).status == "done"
+    [step] = kept.runs[run.id]["steps"]  # type: ignore[misc]
+    assert step["kind"] == "note"
+    assert step["asked"] == {
+        "to": "+5491155550199",
+        "key": "aviso",
+        "data": {"codigo": "DAP3705152", "escribio_primero": True},
+        "for_s": 2592000,
+    }
+
+
 async def test_a_template_is_tried_again_while_what_refused_it_may_pass(
     door: AppDoor, kept: KeptApp
 ) -> None:

@@ -23,6 +23,15 @@ class CallWorldTest < Minitest::Test
     end
   end
 
+  def test_a_call_opens_with_its_notes_and_takes_one_left_or_dropped_while_it_runs
+    noted = world(notes: { aviso: { codigo: "DAP3705152" } })
+    assert_equal({ aviso: { codigo: "DAP3705152" } }, noted.notes)
+    noted.take("contact.noted", { key: "origen", data: "zonaprop" }, 1.0)
+    assert_equal({ aviso: { codigo: "DAP3705152" }, origen: "zonaprop" }, noted.notes)
+    noted.take("contact.noted", { key: "aviso", data: nil }, 2.0)
+    assert_equal({ origen: "zonaprop" }, noted.notes)
+  end
+
   def test_a_transfer_the_far_end_answered_says_so
     answered_by("call.transferred", { to: "+34910", mode: "cold", ok: true })
 

@@ -29,6 +29,7 @@ Every event the gateway writes, one line each, with the page that holds its data
 | `confirm.declined` | call | no | [events-app.md](events-app.md) | The caller did not say yes, or the request lapsed. |
 | `confirm.granted` | call | no | [events-app.md](events-app.md) | The caller said yes. |
 | `confirm.request` | call | no | [events-app.md](events-app.md) | A tool with confirm set is about to run and the platform is asking the caller. |
+| `contact.noted` | call | no | [events-app.md](events-app.md) | An app left a note for the contact on the call, or dropped one. |
 | `credits.exhausted` | agent | no | [events-control.md](events-control.md) | The gateway refused a call, a simulation, a written turn or a register because one of the org's quotas ran out. |
 | `custom` | call | no | [events-app.md](events-app.md) | A line the app wrote into the log with call.log. |
 | `evals.spent` | agent | no | [events-control.md](events-control.md) | The harness asked a model outside a call's score: a judge tried, personas, a diagnosis. |

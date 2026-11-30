@@ -1,5 +1,6 @@
 """A contact's threads with an agent: the inbox a person reads, what is unread, who was reached."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from sqlalchemy import delete, exists, func, select, text
@@ -135,6 +136,26 @@ class InboxRepository(Repository[ThreadRead]):
             )
             .order_by(CallLogHead.started_at.desc().nulls_last(), CallLogHead.log.desc())
             .limit(limit)
+        )
+        return [str(log) for log in (await self.session.execute(statement)).scalars()]
+
+    # Any agent of the scope: what an app left for a contact is the contact's, whichever agent they are with.
+    async def list_open_with(self, scope: Scope, contacts: Collection[str], since: float) -> list[str]:
+        """The calls not sealed with any of these contacts in the scope, opened since that time."""
+        if not contacts:
+            return []
+        statement = (
+            select(CallLogHead.log)
+            .join(CallFact, CallFact.call == CallLogHead.log)
+            .where(
+                CallLogHead.org == scope.org,
+                CallLogHead.env == scope.env,
+                CallLogHead.holder == scope.holder,
+                CallLogHead.call.is_not(None),
+                CallLogHead.sealed.is_(False),
+                CallLogHead.started_at >= since,
+                CallFact.contact.in_(contacts),
+            )
         )
         return [str(log) for log in (await self.session.execute(statement)).scalars()]
 

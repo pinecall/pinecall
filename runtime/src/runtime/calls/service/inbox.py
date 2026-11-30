@@ -1,5 +1,6 @@
 """An agent's inbox by contact: its threads, one thread's calls merged, what a reader has read."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -88,6 +89,15 @@ async def list_calls_with(session: AsyncSession, scope: Scope, slug: str, contac
     if not calls:
         raise NotFound(f"no thread with {contact} on agent {slug} in this scope")
     return calls
+
+
+# A call runs a day at most: one opened before that is over, sealed or not.
+OPEN_FOR_S = 24 * 60 * 60
+
+
+async def list_open_calls_with(session: AsyncSession, scope: Scope, contacts: Collection[str], at: float) -> list[str]:
+    """The calls going on now with any of these contacts in the scope, with any agent."""
+    return await InboxRepository(session).list_open_with(scope, contacts, at - OPEN_FOR_S)
 
 
 # What a conversation that comes back asks. Taken up again, it is the newest call on its own

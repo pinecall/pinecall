@@ -184,6 +184,11 @@ class CallContext(Protocol):
         """The memory key for the caller, or None when the caller is anonymous."""
         ...
 
+    @property
+    def notes(self) -> Mapping[str, Json]:
+        """What an app left for the caller, key by key, as the call opened."""
+        ...
+
 
 # What a session reaches outside the process its call runs in. In the gateway it is the call's own
 # log and the endpoints behind it; in a worker, the same endpoints over its client. The session

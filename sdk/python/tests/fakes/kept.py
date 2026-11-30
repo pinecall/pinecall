@@ -140,6 +140,11 @@ class KeptApp:
             if not stands:
                 self.marks[key] = str(run["id"])
             step["over"], step["result"] = True, {"seen": stands, "at": None}
+        elif kind == "note":
+            step["over"], step["result"] = (
+                True,
+                {"noted": True, "until": "2026-12-30T11:00:00+00:00"},
+            )
         else:
             run["status"] = WAITS[kind]
         if kind == "emit":

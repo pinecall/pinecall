@@ -119,6 +119,8 @@ class CallContext:
     continues: str | None = None
     # A web call's: what the gateway saw of the visitor's browser when it opened.
     visitor: Visitor | None = None
+    # What an app left for the caller (`knowledge.notes_of`), key by key, read as the call opened.
+    notes: Mapping[str, Json] = field(default_factory=dict[str, Json])
 
     def __post_init__(self) -> None:
         if not self.call:
@@ -164,6 +166,7 @@ def dump_context(context: CallContext) -> dict[str, Any]:
         "metadata": dict(context.metadata),
         "expects": list(context.expects),
         "state": dict(context.state),
+        "notes": dict(context.notes),
     }
 
 
@@ -204,4 +207,5 @@ def read_context(kept: Mapping[str, Any]) -> CallContext:
         visitor=None
         if seen is None
         else Visitor(**{one.name: seen.get(one.name) for one in dataclasses.fields(Visitor)}),
+        notes=dict(kept.get("notes") or {}),
     )

@@ -5,6 +5,7 @@ from runtime.live.service.apps import AppSockets
 from runtime.live.service.dialing import PlacedCall, Placement, place_call
 from runtime.live.service.extracting import Extracting, extract
 from runtime.live.service.metrics import LiveMetrics
+from runtime.live.service.notes import Noting, note_contact
 from runtime.live.service.openings import delete_tokens
 from runtime.live.service.serving import ServingApps
 from runtime.live.service.templating import Templated, Templating, send_template
@@ -20,6 +21,7 @@ __all__ = [
     "Extracting",
     "LiveMetrics",
     "Mint",
+    "Noting",
     "PlacedCall",
     "Placement",
     "Registration",
@@ -39,6 +41,7 @@ __all__ = [
     "extract",
     "issue_code",
     "mint_room_token",
+    "note_contact",
     "place_call",
     "send_template",
     "send_text",

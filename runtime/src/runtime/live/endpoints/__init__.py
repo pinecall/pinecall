@@ -2,8 +2,8 @@
 
 from fastapi import APIRouter
 
-from runtime.live.endpoints import apps, chat, desk, dev, line, rooms, visitors, worker
+from runtime.live.endpoints import apps, chat, desk, dev, line, notes, rooms, visitors, worker
 
 router = APIRouter()
-for client in (worker, apps, chat, visitors, desk, dev, line, rooms):
+for client in (worker, apps, chat, visitors, desk, dev, line, rooms, notes):
     router.include_router(client.router)

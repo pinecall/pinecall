@@ -24,6 +24,7 @@ from pinecall.wire.events_call import (
     CallDialing,
     CallRinging,
     CallStarted,
+    ContactNoted,
 )
 from pinecall.wire.events_turn import StateChanged
 from pinecall.wire.frames import WireModel
@@ -33,6 +34,12 @@ CallStatus = Literal["ringing", "dialing", "active", "ended"]
 
 # How a call sends a command: its type, the call's id, and the command's data.
 Send = Callable[[str, str | None, WireModel], None]
+
+
+def noted(notes: JsonObject, event: ContactNoted) -> JsonObject:
+    """The notes with one left (or dropped, `data` None) while the call runs."""
+    kept = {key: value for key, value in notes.items() if key != event.key}
+    return kept if event.data is None else {**kept, event.key: event.data}
 
 
 def day_of(ts: float) -> str:
@@ -65,6 +72,8 @@ class Call:
         self.contact: Contact | None = None
         self.metadata: JsonObject = {}
         """What the call was opened with and sealed, as a token's `metadata`; empty when none."""
+        self.notes: JsonObject = {}
+        """What an app left for the caller (`step.note`): as the call opened, and each one since."""
         self.run: str | None = None
         """The eval run that opened the call, or None for a real caller."""
         self.claimed: str | None = None
@@ -167,6 +176,7 @@ class Call:
             self._line(event)
             self.direction = event.direction
             self.metadata = event.metadata or {}
+            self.notes = dict(event.notes or {})
             self.medium = event.medium
             if event.today is not None:
                 self.today = event.today
@@ -175,6 +185,7 @@ class Call:
             self._line(event.started)
             self.direction = event.started.direction
             self.metadata = event.started.metadata or {}
+            self.notes = dict(event.started.notes or {})
             self.medium = event.started.medium
             self.state = dict(event.state)
             self.today = event.started.today or day_of(event.started.started_at)
@@ -183,6 +194,8 @@ class Call:
             self.state = dict(event.state)
         elif isinstance(event, CallClaimed):
             self.claimed = event.code
+        elif isinstance(event, ContactNoted):
+            self.notes = noted(self.notes, event)
 
     def _line(self, line: CallRinging | CallDialing | CallStarted) -> None:
         self.channel = line.channel

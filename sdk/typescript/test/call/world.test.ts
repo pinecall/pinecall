@@ -94,6 +94,27 @@ it("reads who and where from call.started: the number called, the direction, the
   expect(call.metadata).toEqual({ order: "A-17" });
 });
 
+it("opens with what an app noted for the caller, and takes a note left or dropped while the call runs", async () => {
+  gateway.emit(SLUG, CALL, "call.started", {
+    channel: "whatsapp",
+    direction: "inbound",
+    from: "+5491155550199",
+    to: "+5491126135005",
+    caller: null,
+    notes: { aviso: { codigo: "DAP3705152", escribio_primero: true } },
+    started_at: Date.now() / 1000,
+  });
+  await settled();
+  const call = instance().call;
+  expect(call.notes).toEqual({ aviso: { codigo: "DAP3705152", escribio_primero: true } });
+  gateway.emit(SLUG, CALL, "contact.noted", { key: "origen", data: "zonaprop" });
+  await settled();
+  expect(call.notes).toEqual({ aviso: { codigo: "DAP3705152", escribio_primero: true }, origen: "zonaprop" });
+  gateway.emit(SLUG, CALL, "contact.noted", { key: "aviso", data: null });
+  await settled();
+  expect(call.notes).toEqual({ origen: "zonaprop" });
+});
+
 it("has no caller and empty metadata on a call nobody named and nothing was sealed into", async () => {
   started();
   await settled();

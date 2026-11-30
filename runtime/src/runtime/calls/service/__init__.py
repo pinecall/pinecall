@@ -21,6 +21,7 @@ from runtime.calls.service.inbox import (
     has_reached,
     list_calls_with,
     list_newest_calls_with,
+    list_open_calls_with,
 )
 from runtime.calls.service.lists import (
     claim_agent_log,
@@ -112,6 +113,7 @@ __all__ = [
     "list_newest_calls_with",
     "list_newest_sealed",
     "list_open",
+    "list_open_calls_with",
     "list_persona_runs",
     "list_quiet_spoken",
     "list_quiet_written",

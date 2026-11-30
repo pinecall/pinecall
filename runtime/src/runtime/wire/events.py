@@ -6,6 +6,7 @@ from pydantic import Field
 
 from runtime.enums import Channel, Direction, Env, Medium
 from runtime.exceptions import ValidationError
+from runtime.kit.text import Json
 from runtime.wire.base import Entry, WireModel
 from runtime.wire.feed import (
     AppFailed,
@@ -198,6 +199,8 @@ class CallStarted(WireModel):
     state: dict[str, Any] | None = None
     today: str | None = None
     metadata: dict[str, Any] | None = None
+    # What an app left for the caller (`step.note`, `PUT /v1/contacts/{contact}/notes/{key}`), key by key.
+    notes: dict[str, Any] | None = None
 
 
 class CallAttached(WireModel):
@@ -493,6 +496,15 @@ class PromptChanged(WireModel):
     chars: int
 
 
+# A note an app left for the contact on the call (`step.note`), written while the call runs: the app's
+# `call.notes` takes it at once. `data` is null when the note was dropped.
+class ContactNoted(WireModel):
+    """An app left a note for the contact on this call, or dropped one."""
+
+    key: str
+    data: Json = None
+
+
 class StateChanged(WireModel):
     """The app's declared state changed; the whole state travels."""
 
@@ -680,6 +692,7 @@ EVENTS: dict[str, type[WireModel]] = {
     "confirm.declined": ConfirmDeclined,
     "confirm.granted": ConfirmGranted,
     "confirm.request": ConfirmRequest,
+    "contact.noted": ContactNoted,
     "credits.exhausted": CreditsExhausted,
     "evals.spent": EvalsSpent,
     "model.spent": ModelSpent,

@@ -289,7 +289,7 @@ async def open_its_call(ctx: JobContext, warmed: Warmed) -> Opened | None:
     declaration, stages, held = await read_agent(gateway, arrived, asking, test=dispatch.test_values)
     declaration = open_as_asked(declaration, dispatch.greeting, dispatch.instruction)
     link = await open_or_leave(ctx, gateway, arrived.open_with(told.app, seat_of(ctx)), declaration)
-    return None if link is None else Opened(arrived, link, declaration, stages, held)
+    return None if link is None else Opened(arrived.take_notes(link.opened), link, declaration, stages, held)
 
 
 def seat_of(ctx: JobContext) -> str:

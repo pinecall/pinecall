@@ -1,6 +1,7 @@
 """Whose call a job is: its dispatch, arrival and route, a ring handed on; what it asks again; its room given back."""
 
 import asyncio
+import dataclasses
 import logging
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -20,7 +21,7 @@ from runtime.kit.retry import Within
 from runtime.kit.time import today_in
 from runtime.telephony import service as telephony
 from runtime.wire.dispatch import Dispatch
-from runtime.wire.worker import HoldAudio, OpenCallRequest
+from runtime.wire.worker import HoldAudio, OpenCallRequest, OpenCallResponse
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,14 @@ class Arrived:
     def scope(self) -> Scope:
         """The org, the env and the holder the call runs for."""
         return Scope(self.route.org, self.route.env, self.dispatch.holder or "")
+
+    # What an app left for the caller was read by the gateway as the call opened: the call.started this
+    # job writes carries it, as a call the gateway runs carries it.
+    def take_notes(self, opened: OpenCallResponse | None) -> "Arrived":
+        """The arrival with the notes the gateway read for its caller; itself when there are none."""
+        if opened is None or not opened.notes:
+            return self
+        return dataclasses.replace(self, context=dataclasses.replace(self.context, notes=opened.notes))
 
     # The values a test room asked for ride the wire under the word the release before 2026-11 wrote.
     # `seat` is the identity the job's agent joined the room under: the gateway tells this job's open

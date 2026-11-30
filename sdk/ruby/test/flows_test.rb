@@ -133,6 +133,19 @@ class FlowsTest < Minitest::Test
     assert_equal({ key: "+5491131258777 DAP5899325", within_s: 2_592_000 }, @kept.runs[runs[1][:id]][:steps].first[:asked])
   end
 
+  def test_a_note_is_left_for_a_contact_as_it_is_written
+    notice = Pinecall.flow("notice") do |lead, step|
+      step.note(lead[:phone], "aviso", { codigo: "DAP3705152", escribio_primero: true }, for: "30d")
+    end
+    run = notice.started(@door, "mail-1", { phone: "+5491155550199" })
+    notice.advance(@door, run, SLUG_OF)
+
+    step = @kept.runs[run[:id]][:steps].first
+    assert_equal "note", step[:kind]
+    assert_equal({ to: "+5491155550199", key: "aviso", data: { codigo: "DAP3705152", escribio_primero: true }, for_s: 2_592_000 },
+                 step[:asked])
+  end
+
   def test_a_template_step_sends_as_the_agents_slug_and_reads_the_sandboxs_answer_and_metas_id
     sent = []
     remind = Pinecall.flow("remind-visit") do |visit, step|

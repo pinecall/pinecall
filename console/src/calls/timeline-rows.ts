@@ -19,6 +19,7 @@ export type Row =
   | { kind: "line"; seq: number; mark: LineMark }
   | { kind: "memory"; seq: number; ops: MemoryOps }
   | { kind: "sources"; seq: number; sources: DocsSources }
+  | { kind: "note"; seq: number; key: string; dropped: boolean }
   | { kind: "quiet"; seq: number; entries: Entry[] };
 
 /** Non-turn rows show the reducer's object looked up by the entry's id: the entry gives the position, the state the outcome. */
@@ -114,6 +115,9 @@ function readRow(entry: Entry, state: State): Row | null {
       return { kind: "memory", seq, ops: event.data };
     case "docs.sources":
       return { kind: "sources", seq, sources: event.data };
+    // What the app left for the contact while the call ran (a flow that read their notice); null data is a note dropped.
+    case "contact.noted":
+      return { kind: "note", seq, key: event.data.key, dropped: event.data.data === null || event.data.data === undefined };
     // Transcript deltas render as the live row; finals arrive as turns.
     default:
       return null;

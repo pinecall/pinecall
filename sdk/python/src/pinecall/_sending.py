@@ -112,6 +112,7 @@ def line_of(call: Call) -> CallLine:
         direction=call.direction,
         caller=call.contact,
         metadata=call.metadata,
+        notes=call.notes,
         medium=call.medium,
         today=call.today,
         claimed=call.claimed,

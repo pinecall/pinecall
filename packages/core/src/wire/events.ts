@@ -376,6 +376,12 @@ export const StateChangedSchema = z.strictObject({
   cause: StateCauseSchema.nullish(),
 });
 
+/** An app left a note for the contact on this call (`step.note`), or dropped one: `data` is null then. */
+export const ContactNotedSchema = z.strictObject({
+  key: z.string(),
+  data: z.unknown(),
+});
+
 /** A supervisor hung up the call. call.ended follows with reason supervisor_ended. */
 export const SupervisorEndedSchema = z.strictObject({
   by: SupervisorSchema,

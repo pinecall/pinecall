@@ -5,6 +5,10 @@ Every change a person using this gem would notice. The format is
 maintainer's call.
 
 ## [Unreleased]
+- **`step.note(phone, "aviso", notice, for: "30d")` leaves a note for whoever writes or calls from a number.** Their
+  next conversation opens with it as `call.notes[:aviso]`, and one going on now is told it at once (`contact.noted`).
+  The same key written again replaces it; 90 days at most. Needs a gateway at this release; a `call.started` that
+  carries notes is read by an SDK at this release.
 - **`step.seen(key, within: "30d")`: whether another run passed here already**, marked as it is asked of; a mark of
   a run that failed does not count. **What a flow's block comes to is kept on its run** when it is a sentence or a
   few facts. **`step.template(…, tries: [3, "10m"])`** tries again while what refused the send may pass

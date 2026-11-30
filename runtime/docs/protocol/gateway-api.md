@@ -230,7 +230,7 @@ refuses opening a sealed log again. An erasure deletes, so neither stands in its
 | endpoint | |
 |---|---|
 | `DELETE /v1/calls/{call}` | one ended call (`team`); `409` while it runs, `404` for a call the key does not read |
-| `DELETE /v1/contacts/{contact}` | a contact in the key's environment (`team`): every call they were on (by `call_facts.contact`: the contact the call opened with, `call.started.caller.id`, else the number or visitor id it came from), every fact kept of them, what each reader had read of their thread; `409` while they are on a call |
+| `DELETE /v1/contacts/{contact}` | a contact in the key's environment (`team`): every call they were on (by `call_facts.contact`: the contact the call opened with, `call.started.caller.id`, else the number or visitor id it came from), every fact kept of them, every note an app left for them (`contact_notes`, by the contact as notes name it), what each reader had read of their thread; `409` while they are on a call |
 | `GET /v1/org/erasures` | the trail, newest first (`team`) |
 
 ### Who read what
@@ -281,6 +281,18 @@ keys, the voices, and a voice note or a dictation said back as text: [provider-k
 An agent the platform runs itself, from sources the org uploads, and the org's secrets:
 [hosting.md](hosting.md). An agent built in the console, which the gateway holds itself:
 [studio.md](studio.md).
+
+**What an app leaves for a contact.** A note is any JSON (16 KB at most) an app keeps for whoever writes or calls
+from a number, an address or Meta's id of a sender, under a key of its own, for `for_s` seconds (90 days at most):
+`PUT /v1/contacts/{contact}/notes/{key}` `{data, for_s}`, or a flow's step `note` ([flows.md](flows.md)). The
+contact is named one way whoever wrote it: a number in E.164, an address lowercased. A call that opens with the
+contact (the number or address that called, or the contact's id, phone or email) carries the notes that stand in
+its `call.started` (`notes`); a note left or dropped while the contact is on a call reaches it at once as
+`contact.noted`, once the note is committed, whichever gateway runs the call. The same key written again replaces
+the note; `GET …/notes` lists what stands and `DELETE …/notes/{key}` drops one. Notes are data the agent's code
+reads, never words of the operator's, and the public projection drops both. An erasure of the contact
+(`DELETE /v1/contacts/{contact}`) takes its notes. The key is an app's (`app`) or one that keeps contacts
+(`memory`).
 
 ## 6. Evals
 

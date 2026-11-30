@@ -73,6 +73,7 @@ export interface CallLine extends HookCall {
   direction?: Direction;
   caller?: Camel<Contact>;
   metadata?: Record<string, unknown>;
+  notes?: Record<string, unknown>;
   today?: string;
   claimed?: string | null;
 }
@@ -94,6 +95,11 @@ export class CallWorld implements HookCall {
   readonly caller?: Camel<Contact>;
   /** What the call was opened with and sealed, such as a token's `metadata`; empty when none. */
   readonly metadata: Record<string, unknown>;
+  /**
+   * What an app left for whoever is on the line (`step.note` in a flow), key by key: `this.call.notes["aviso"]`.
+   * Read as the call opened, and a note left while it runs is here at once; empty when nothing stands.
+   */
+  notes: Record<string, unknown>;
   /** What this call is for, when whoever placed it said so (a dial's `instruction`); the prompt carries it. */
   readonly instruction?: string;
   /** Spoken (`voice`) or written (`text`). A gateway that does not say gets it from the channel. */
@@ -139,6 +145,7 @@ export class CallWorld implements HookCall {
     if (line.direction !== undefined) this.direction = line.direction;
     if (line.caller !== undefined) this.caller = line.caller;
     this.metadata = line.metadata ?? {};
+    this.notes = { ...(line.notes ?? {}) };
     const instruction = this.metadata["instruction"];
     if (typeof instruction === "string" && instruction.trim() !== "") this.instruction = instruction;
     this.medium = line.medium ?? (line.channel === "whatsapp" || line.channel === "sms" || line.channel === "email" || line.channel === "messenger" || line.channel === "instagram" ? "text" : "voice");
@@ -299,6 +306,12 @@ export class CallWorld implements HookCall {
       case "call.claimed":
         this.claimed = String(data["code"]);
         return;
+      case "contact.noted": {
+        const key = String(data["key"]);
+        const { [key]: _dropped, ...rest } = this.notes;
+        this.notes = data["data"] === null || data["data"] === undefined ? rest : { ...rest, [key]: data["data"] };
+        return;
+      }
       case "participant.left":
         return this.room.left(String(data["identity"]));
       case "participant.speaking":

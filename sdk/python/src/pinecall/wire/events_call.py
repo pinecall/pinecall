@@ -1,6 +1,6 @@
 """A call's life as its log tells it: ringing to summary, a confirm, a supervisor."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field
 
@@ -48,6 +48,8 @@ class CallStarted(WireModel):
     today: str | None = None
     # What the call was opened with and sealed: the token's `metadata`, as sent.
     metadata: JsonObject | None = None
+    # What an app left for the caller (`step.note`), key by key; absent when nothing stands.
+    notes: JsonObject | None = None
 
 
 class CallAttached(WireModel):
@@ -58,6 +60,13 @@ class CallAttached(WireModel):
     state: JsonObject
     seq: int
     claimed: str | None = None
+
+
+class ContactNoted(WireModel):
+    """An app left a note for the contact on this call, or dropped one (`data` None)."""
+
+    key: str
+    data: Any = None
 
 
 class CallClaimed(WireModel):

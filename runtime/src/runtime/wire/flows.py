@@ -32,6 +32,12 @@ A_SEEN_ASKS = (
     "a seen step asks {key, within_s?}: what is marked (a contact and what it was about), and how many "
     "seconds back a mark still counts"
 )
+A_NOTE_ASKS = (
+    "a note step asks {to, key, data, for_s}: the contact (a number in +E.164, an address, Meta's id of a sender), "
+    "the note's key, any JSON, and how many seconds it stands"
+)
+# The longest a note stands: as long as a run may wait.
+LONGEST_NOTE_S = 90 * 24 * 60 * 60
 # What one extraction reads at most: a forwarded notice or an email, never a book. The journal holds the
 # step whole, so the words are bounded below what a step may carry.
 LONGEST_TEXT = 12000
@@ -149,6 +155,15 @@ class SeenStep(_Asked):
     within_s: int | None = Field(default=None, ge=1)
 
 
+class NoteStep(_Asked):
+    """`note` asks `{to, key, data, for_s}`: a note left for whoever writes or calls from `to`, until it ends."""
+
+    to: Name
+    key: str = Field(min_length=1, max_length=100)
+    data: Json
+    for_s: int = Field(ge=1, le=LONGEST_NOTE_S)
+
+
 class EmitStep(_Asked):
     """`emit` asks `{name, data?}`: an event sent to the run's own app."""
 
@@ -162,7 +177,9 @@ class RunStep(WireModel):
     result: Json = None
 
 
-type Step = SleepStep | WaitStep | CallStep | RunStep | EmitStep | TextStep | TemplateStep | ExtractStep | SeenStep
+type Step = (
+    SleepStep | WaitStep | CallStep | RunStep | EmitStep | TextStep | TemplateStep | ExtractStep | SeenStep | NoteStep
+)
 
 
 # What it asks is read after the journal was looked at (`flows.service.write_step`), never as the body
@@ -197,5 +214,7 @@ class StepSent(WireModel):
                 return ExtractStep.parse(self.asked, A_EXTRACT_ASKS)
             case StepKind.seen:
                 return SeenStep.parse(self.asked, A_SEEN_ASKS)
+            case StepKind.note:
+                return NoteStep.parse(self.asked, A_NOTE_ASKS)
             case StepKind.run:
                 return RunStep(result=self.result)

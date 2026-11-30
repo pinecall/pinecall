@@ -135,6 +135,8 @@ class KeptApp
       stands = !holder.nil? && holder != run[:id] && @runs[holder][:status] != "failed"
       @marks[step[:asked][:key]] = run[:id] unless stands
       step.merge!(over: true, result: { seen: stands, at: nil })
+    elsif kind == "note"
+      step.merge!(over: true, result: { noted: true, until: "2026-12-30T11:00:00+00:00" })
     else
       run[:status] = WAITS.fetch(kind)
     end

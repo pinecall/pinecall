@@ -96,6 +96,7 @@ export class KeptApp {
         if (!stands) this.marks.set(key, run.id);
         Object.assign(step, { over: true, result: { seen: stands, at: stands ? "2026-11-11T09:00:00+00:00" : null } });
       }
+      else if (kind === "note") Object.assign(step, { over: true, result: { noted: true, until: "2026-12-30T11:00:00+00:00" } });
       else run.status = WAITS[kind]!;
       if (kind === "emit") this.send(String(step.asked["name"]), step.asked["data"] as Record<string, unknown>);
       run.steps.push(step);
