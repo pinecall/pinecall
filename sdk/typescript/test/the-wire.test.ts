@@ -74,6 +74,7 @@ const FOLDED: Record<string, string> = {
   "participant.left": "call/call.ts",
   "participant.speaking": "call/call.ts",
   "call.ended": "call/call.ts",
+  "contact.noted": "call/call.ts",
 };
 
 const A_MEASURE = "a measure for the console and the evals; an app reads it with call.on";

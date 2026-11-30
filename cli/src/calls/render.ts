@@ -6,7 +6,7 @@ import type { Cost } from "@pinecall/agents/wire";
 import { amount, clipped, count, date, duration, firstLine, formatHint, formatPairs, money as dollars } from "../kit/format.js";
 import { table } from "../kit/table.js";
 import { BROKEN, HELD } from "../judging/render.js";
-import type { CallShown, ConsentHistory, DoNotCall, DoNotCallImported, Entry, Erasure, ErasureTrail, LogPage, OrgPolicyRow, Reads, SessionLine } from "./service/index.js";
+import type { CallShown, ConsentHistory, DoNotCall, DoNotCallImported, Entry, LogPage, OrgPolicyRow, SessionLine } from "./service/index.js";
 
 export { BROKEN, HELD };
 
@@ -23,8 +23,6 @@ const ENTRY_ROOM = 160;
 // N/A did not apply, = a classification (a choice or a score), · never asked, ? not settled.
 const MARKS: Record<string, string> = { held: HELD, broken: BROKEN, na: "–", classified: "=", skipped: "·", deferred: "?" };
 
-export const NOTHING_ERASED = "nothing erased yet";
-export const NOBODY_READ = "nobody read a call of this org yet";
 export const DNC_EMPTY = "nobody is on the do-not-call list";
 
 /** One formatted line and its kind mark. */
@@ -176,20 +174,6 @@ export function deskLine(entry: Entry): string | null {
     return `${at}  desk    ${what}${said === "" ? "" : ` ${String(said)}`}`;
   }
   return null;
-}
-
-export function erased(one: Erasure): string {
-  const took = `${count(one.calls, "call")}, ${count(one.entries, "entry", "entries")}, ${count(one.memories, "memory", "memories")}, ${count(one.recordings, "recording")}`;
-  return `${date(one.at)}  ${one.what} ${one.subject}  ${took}  by ${one.asked_by}`;
-}
-
-export function erasures(trail: ErasureTrail): string[] {
-  return trail.erasures.length === 0 ? [NOTHING_ERASED] : trail.erasures.map(erased);
-}
-
-export function reads(found: Reads): string[] {
-  if (found.reads.length === 0) return [NOBODY_READ];
-  return found.reads.map((read) => `${date(read.at)}  ${read.what.padEnd(9)}  ${read.subject}  by ${read.reader}${read.env === null ? "" : `  (${read.env})`}`);
 }
 
 /** The policy as one sentence a setting, and who set it. */

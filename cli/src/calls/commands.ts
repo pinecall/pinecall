@@ -8,6 +8,7 @@ import { connectionLine, type Context } from "../context.js";
 import { errorMessage, UsageError } from "../errors.js";
 import { listOf, numberOf } from "../kit/flags.js";
 import * as render from "./render.js";
+import * as trail from "./trail.js";
 import * as service from "./service/index.js";
 
 const SESSIONS = `
@@ -122,7 +123,7 @@ export function register(program: Command, ctx: Context): void {
     .option("--yes", "an erasure cannot be undone")
     .action(async (call, flags) => {
       if (flags.yes !== true) throw new UsageError(service.SAY_YES("call", call));
-      ctx.io.result(await service.eraseCall(ctx, call), render.erased);
+      ctx.io.result(await service.eraseCall(ctx, call), trail.erased);
     });
   erase
     .command("contact")
@@ -131,14 +132,14 @@ export function register(program: Command, ctx: Context): void {
     .option("--yes")
     .action(async (who, flags) => {
       if (flags.yes !== true) throw new UsageError(service.SAY_YES("contact", who));
-      ctx.io.result(await service.eraseContact(ctx, who), render.erased);
+      ctx.io.result(await service.eraseContact(ctx, who), trail.erased);
     });
-  data.command("erasures").description("the trail: what was erased, when, and who asked").action(async () => ctx.io.result(await service.listErasures(ctx), render.erasures));
+  data.command("erasures").description("the trail: what was erased, when, and who asked").action(async () => ctx.io.result(await service.listErasures(ctx), trail.erasures));
   data
     .command("reads")
     .description("who read the org's calls")
     .argument("[call-id|number]")
-    .action(async (subject) => ctx.io.result(await service.listReads(ctx, subject), render.reads));
+    .action(async (subject) => ctx.io.result(await service.listReads(ctx, subject), trail.reads));
   const policy = data
     .command("policy")
     .description("the org's compliance settings, one row; a flag changes one field")

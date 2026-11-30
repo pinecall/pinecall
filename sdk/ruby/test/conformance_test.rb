@@ -55,6 +55,7 @@ class ConformanceTest < Minitest::Test
     "turn.user" => %i[call_world],
     "turn.agent" => %i[call_world],
     "call.claimed" => %i[call_world client_call],
+    "contact.noted" => %i[call_world client_call],
     "call.transferred" => %i[call_world],
     "attention.answered" => %i[call_world],
     "call.ended" => %i[call_world bridge client_call],

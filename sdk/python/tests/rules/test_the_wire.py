@@ -66,6 +66,7 @@ FOLDED_BY: dict[str, tuple[str, ...]] = {
         "participant.left",
         "participant.speaking",
         "call.ended",
+        "contact.noted",
     ),
 }
 
