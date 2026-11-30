@@ -4,6 +4,10 @@ All notable changes to `@pinecall/room`. The format is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version numbers and tags are the
 maintainer's call.
 
+## 0.11.56 — a note left while a call runs reaches the agent's prompt at once (2026-11-30)
+
+- Released with the SDKs: nothing of this package changed.
+
 ## 0.11.55 — a flow reads an email: a model reads it with no agent, a key is seen once, and a note waits for the person's next conversation (2026-11-30)
 
 - Released with the runtime: nothing of this package changed.

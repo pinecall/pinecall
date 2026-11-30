@@ -5,7 +5,7 @@ All notable changes to `@pinecall/agents`, the package a tenant writes an agent 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version numbers and tags are the
 maintainer's call, so everything sits under Unreleased until one is cut.
 
-## Unreleased
+## 0.11.56 — a note left while a call runs reaches the agent's prompt at once (2026-11-30)
 - **A note left while the call runs reaches the prompt at once.** `contact.noted` draws the view again, as a claim does: until now the view was drawn on the person's next turn, too late for the model's answer to it.
 
 ## 0.11.55 — a flow reads an email: a model reads it with no agent, a key is seen once, and a note waits for the person's next conversation (2026-11-30)

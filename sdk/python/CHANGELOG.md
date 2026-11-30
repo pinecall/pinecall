@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.56 — a note left while a call runs reaches the agent's prompt at once (2026-11-30)
 - **A note left while the call runs reaches the prompt at once**, and a view reads the notes as `call.notes`.
 
 ## 0.11.55 — a flow reads an email: a model reads it with no agent, a key is seen once, and a note waits for the person's next conversation (2026-11-30)
