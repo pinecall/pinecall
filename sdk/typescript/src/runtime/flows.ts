@@ -67,7 +67,7 @@ export interface Parses<T> {
   parse(data: unknown): T;
 }
 
-/** What a model is asked to read with: the agent whose account it runs on, what to look for, and the model. */
+/** What a model is asked to read with: what to look for, beside the schema, and the model. */
 export interface ExtractOptions {
   /** What to look for, beside the schema: `"The person who asked, never the agency."` */
   instructions?: string;
