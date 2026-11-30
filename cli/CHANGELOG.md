@@ -4,7 +4,7 @@ All notable changes to `pinecall`, the CLI. Up to 0.9 it shipped inside the fram
 that history is [`@pinecall/agents`'s CHANGELOG](https://github.com/pinecall/pinecall/blob/main/sdk/typescript/CHANGELOG.md).
 The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 0.11.55 — a flow reads an email: a model reads it with no agent, a key is seen once, and a note waits for the person's next conversation (2026-11-30)
 - **`pinecall call` reads a note an app left for the contact while the call ran** (`contact.noted`): "the app left a
   note, aviso: …", or that it dropped one.
 - **`pinecall numbers address <word> --agent <slug> [--app] [--label]`**: an address of the deployment's own domain for an

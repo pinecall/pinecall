@@ -4,7 +4,7 @@ Every change a person using this gem would notice. The format is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version numbers and tags are the
 maintainer's call.
 
-## [Unreleased]
+## [0.11.55] — a flow reads an email: a model reads it with no agent, a key is seen once, and a note waits for the person's next conversation (2026-11-30)
 - **`step.note(phone, "aviso", notice, for: "30d")` leaves a note for whoever writes or calls from a number.** Their
   next conversation opens with it as `call.notes[:aviso]`, and one going on now is told it at once (`contact.noted`).
   The same key written again replaces it; 90 days at most. Needs a gateway at this release; a `call.started` that

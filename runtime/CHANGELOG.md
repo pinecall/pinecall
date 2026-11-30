@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.55 — a flow reads an email: a model reads it with no agent, a key is seen once, and a note waits for the person's next conversation (2026-11-30)
 - **An app leaves a note for a contact, and their next conversation opens with it.** `PUT
   /v1/contacts/{contact}/notes/{key}` `{data, for_s}` (any JSON of 16 KB at most, 90 days at most), `GET …/notes`,
   `DELETE …/notes/{key}`, and a flow's step `note` `{to, key, data, for_s}`. The contact is named one way (a number in
