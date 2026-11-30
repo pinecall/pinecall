@@ -7,8 +7,8 @@ import type { Command } from "@commander-js/extra-typings";
 import { connectionLine, type Context } from "../context.js";
 import { errorMessage, UsageError } from "../errors.js";
 import { listOf, numberOf } from "../kit/flags.js";
-import * as render from "./render.js";
-import * as trail from "./trail.js";
+import * as render from "./render/index.js";
+import * as trail from "./render/trail.js";
 import * as service from "./service/index.js";
 
 const SESSIONS = `

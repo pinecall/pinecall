@@ -3,10 +3,10 @@
 import type { CamelEvent } from "@pinecall/agents/client";
 import { toSnake } from "@pinecall/agents/wire";
 
-import { BROKE, lineFor, metricsLine, type Line } from "../calls/render.js";
+import { BROKE, lineFor, metricsLine, type Line } from "../calls/render/index.js";
 import { firstLine } from "../kit/format.js";
 
-export { BROKE, CALLER, lineFor, metricsLine, TURN_METRICS, type Line } from "../calls/render.js";
+export { BROKE, CALLER, lineFor, metricsLine, TURN_METRICS, type Line } from "../calls/render/index.js";
 
 /** View state folded from events. */
 export interface Screen {

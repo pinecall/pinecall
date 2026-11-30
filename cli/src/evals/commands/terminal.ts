@@ -3,7 +3,7 @@
 import { existsSync, watch } from "node:fs";
 
 import { listenTo } from "../../calls/service/listening.js";
-import { lineFor, metricsLine } from "../../calls/render.js";
+import { lineFor, metricsLine } from "../../calls/render/index.js";
 import type { Context } from "../../context.js";
 import type * as api from "../../api/evals.js";
 import { errorMessage, PinecallError, UsageError } from "../../errors.js";

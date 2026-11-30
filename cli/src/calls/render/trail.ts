@@ -1,7 +1,7 @@
 /** The org's trail as a terminal reads it: what was erased, when and by whom, and who read which call. */
 
-import { count, date } from "../kit/format.js";
-import type { Erasure, ErasureTrail, Reads } from "./service/index.js";
+import { count, date } from "../../kit/format.js";
+import type { Erasure, ErasureTrail, Reads } from "../service/index.js";
 
 export const NOBODY_READ = "nobody read a call of this org yet";
 export const NOTHING_ERASED = "nothing erased yet";

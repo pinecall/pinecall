@@ -3,10 +3,10 @@
 import type { CamelEvent } from "@pinecall/agents/client";
 import type { Cost } from "@pinecall/agents/wire";
 
-import { amount, clipped, count, date, duration, firstLine, formatHint, formatPairs, money as dollars } from "../kit/format.js";
-import { table } from "../kit/table.js";
-import { BROKEN, HELD } from "../judging/render.js";
-import type { CallShown, ConsentHistory, DoNotCall, DoNotCallImported, Entry, LogPage, OrgPolicyRow, SessionLine } from "./service/index.js";
+import { amount, clipped, count, date, duration, firstLine, formatHint, formatPairs, money as dollars } from "../../kit/format.js";
+import { table } from "../../kit/table.js";
+import { BROKEN, HELD } from "../../judging/render.js";
+import type { CallShown, ConsentHistory, DoNotCall, DoNotCallImported, Entry, LogPage, OrgPolicyRow, SessionLine } from "../service/index.js";
 
 export { BROKEN, HELD };
 

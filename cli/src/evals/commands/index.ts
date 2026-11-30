@@ -5,7 +5,7 @@ import { existsSync, watch } from "node:fs";
 import type { Command } from "@commander-js/extra-typings";
 
 import { listenTo } from "../../calls/service/listening.js";
-import { lineFor, metricsLine } from "../../calls/render.js";
+import { lineFor, metricsLine } from "../../calls/render/index.js";
 import type { Context } from "../../context.js";
 import { errorMessage, PinecallError, UsageError } from "../../errors.js";
 import { isDirectory } from "../../project/layout.js";

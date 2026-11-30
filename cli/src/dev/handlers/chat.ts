@@ -3,7 +3,7 @@
 import { DevRefused } from "@pinecall/agents/client";
 import { z } from "zod";
 
-import { chatLine } from "../../calls/render.js";
+import { chatLine } from "../../calls/render/index.js";
 import { Chat } from "../../calls/service/chat.js";
 import { goldensInFolder } from "../../evals/service/goldens.js";
 import { mine, type Here, type Screen } from "./screen.js";

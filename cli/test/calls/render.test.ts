@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { chatLine, entryLine, log, policy, sessions } from "../../src/calls/render.js";
+import { chatLine, entryLine, log, policy, sessions } from "../../src/calls/render/index.js";
 
 const row = (calling_hours: { from: number; until: number } | null, per_number_day: number | null) => ({
   policy: { retention_days: null, calling_hours, per_number_day, consent_everywhere: false, disclosure: null, recording_notice: true },
