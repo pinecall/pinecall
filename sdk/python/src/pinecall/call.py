@@ -67,7 +67,7 @@ class Line:
     """The call as the prompt reads it: its channel, its medium, the page's code, its notes.
 
     With no call at all (`pinecall prompt`), a phone call's. `notes` is what an app left for
-    whoever is on the line (`step.note`): a view reads `call.notes.aviso`.
+    whoever is on the line (`step.note`): a view reads `call.notes.get("aviso")`.
     """
 
     channel: Channel = "phone"

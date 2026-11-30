@@ -47,8 +47,8 @@ Se cortó su llamada anterior.
 {% if call.claimed %}
 Ya ve la página {{ call.claimed }}.
 {% endif %}
-{% if call.notes.aviso %}
-Consultó por {{ call.notes.aviso.codigo }}.
+{% if call.notes.get("aviso") %}
+Consultó por {{ call.notes["aviso"]["codigo"] }}.
 {% endif %}
 """
 
