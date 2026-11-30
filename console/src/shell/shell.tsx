@@ -1,4 +1,4 @@
-/** The frame of every page: the sidebar with the organization, the world and the one menu; a header is each page's own. On a phone the sidebar is a drawer and a bar of tabs sits at the foot. */
+/** The frame of every page: the sidebar with the organization, the world and the one menu; a header is each page's own. On a phone the sidebar is a drawer opened from that header, and a bar of tabs sits at the foot. */
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
@@ -12,6 +12,7 @@ import { BrandMark, useBrand, wornBy } from "../login/way-in";
 import { SIDE_SLOT } from "../ui/side-panel";
 import { Icon } from "./icons";
 import { Me } from "./me";
+import { DrawerOpener } from "./drawer";
 import { MENU, OPERATOR_MENU, rowOfPage, TABS } from "./menu";
 import { OrgPicker } from "./org-picker";
 import { PageHead } from "./page-head";
@@ -112,12 +113,9 @@ function Sidebar({ folded, onFold, onLeave, onPick }: { folded: boolean; onFold:
   );
 }
 
-/** A phone's foot: the pages most opened away from a desk, and the whole menu behind the last tab. */
-function TabBar({ drawer, onMenu }: { drawer: boolean; onMenu: () => void }): ReactNode {
+/** A phone's foot: the pages most opened away from a desk; the whole menu opens from the header. */
+function TabBar({ drawer }: { drawer: boolean }): ReactNode {
   const { live } = useOrg();
-  const { pathname } = useLocation();
-  const here = rowOfPage(pathname)?.path;
-  const onATab = TABS.some((tab) => tab.path === here);
   return (
     <nav className="sh-tabs" aria-label="Most used">
       {TABS.map((tab) => (
@@ -127,15 +125,11 @@ function TabBar({ drawer, onMenu }: { drawer: boolean; onMenu: () => void }): Re
           {tab.path === "/calls" && live.length > 0 && <span className="sh-tab-count">{live.length}</span>}
         </NavLink>
       ))}
-      <button type="button" className={drawer || !onATab ? "sh-tab sh-tab-on" : "sh-tab"} aria-expanded={drawer} onClick={onMenu}>
-        <Icon name="menu" size={20} />
-        <span>Menu</span>
-      </button>
     </nav>
   );
 }
 
-/** The drawer of a phone: open from the tab bar, shut by any page opened, a tap beside it or Escape. */
+/** The drawer of a phone: open from the header, shut by any page opened, a tap beside it or Escape. */
 function useDrawer(): [boolean, (open: boolean) => void] {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
@@ -168,11 +162,13 @@ export function Shell({ onLeave }: { onLeave: () => void }): ReactNode {
       {phone && drawer && <button type="button" className="sh-scrim" aria-label="Close the menu" onClick={() => setDrawer(false)} />}
       <div className="sh-page">
         <div className="sh-body">
-          <Outlet />
+          <DrawerOpener value={phone ? () => setDrawer(true) : null}>
+            <Outlet />
+          </DrawerOpener>
         </div>
       </div>
       <aside id={SIDE_SLOT} className="sh-aside" />
-      {phone && <TabBar drawer={drawer} onMenu={() => setDrawer(!drawer)} />}
+      {phone && <TabBar drawer={drawer} />}
     </div>
   );
 }

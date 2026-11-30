@@ -1,20 +1,23 @@
-/** The header a page chooses to wear: where it is, down to the one thing open, and the buttons that page adds; on a phone, the way back to the list. */
+/** The header a page chooses to wear: where it is, down to the one thing open, and the buttons that page adds; on a phone, the menu or the way back to the list. */
 
 import type { ReactNode } from "react";
 import { Link, useLocation, type To } from "react-router";
 
 import { useOrg } from "../lib/org";
 import { WORLD } from "../lib/world";
+import { useOpenDrawer } from "./drawer";
 import { Icon } from "./icons";
 import { rowOfPage } from "./menu";
 
 /** `back` is where a phone's back arrow goes from the one thing open: the menu row's page unless a page keeps its filters. */
-export function PageHead({ open, mark, back, children }: { open?: string | undefined; mark?: ReactNode; back?: To | undefined; children?: ReactNode }): ReactNode {
+export function PageHead({ open, mark, back: backTo, children }: { open?: string | undefined; mark?: ReactNode; back?: To | undefined; children?: ReactNode }): ReactNode {
   const { whose, orgs } = useOrg();
   const { pathname } = useLocation();
   const row = rowOfPage(pathname);
   const here = orgs?.find((one) => one.here);
   const org = here?.name ?? here?.slug ?? whose?.slug ?? whose?.org ?? "";
+  const openDrawer = useOpenDrawer();
+  const back = open !== undefined && row !== undefined;
   return (
     <header className="sh-head" data-open={open === undefined ? undefined : ""}>
       {WORLD === "sandbox" && (
@@ -23,8 +26,14 @@ export function PageHead({ open, mark, back, children }: { open?: string | undef
           Sandbox
         </span>
       )}
-      {open !== undefined && row !== undefined && (
-        <Link to={back ?? row.path} className="sh-back" aria-label={`Back to ${row.name}`}>
+      {/* A phone's way out of the page: back to the list from the one thing open, else the whole menu. */}
+      {openDrawer !== null && !back && (
+        <button type="button" className="sh-back" aria-label="Open the menu" onClick={openDrawer}>
+          <Icon name="menu" size={20} />
+        </button>
+      )}
+      {back && (
+        <Link to={backTo ?? row.path} className="sh-back" aria-label={`Back to ${row.name}`}>
           <Icon name="back" size={20} />
         </Link>
       )}

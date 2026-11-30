@@ -66,7 +66,7 @@ export const MENU: readonly Group[] = [
   },
 ];
 
-/** A phone's tab bar: the rows most opened away from a desk; the rest are behind its Menu. */
+/** A phone's tab bar: the rows most opened away from a desk; the rest are in the drawer the header opens. */
 export const TABS: readonly Row[] = [
   { path: "/", name: "Home", icon: "dashboard" },
   { path: "/calls", name: "Calls", icon: "calls" },

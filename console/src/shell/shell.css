@@ -1,4 +1,4 @@
-/* The frame: a quiet sidebar with its groups in mono, a hairline, and the header a page may wear; on a phone, a drawer, a tab bar and a header that wraps. */
+/* The frame: a quiet sidebar with its groups in mono, a hairline, and the header a page may wear; on a phone, a drawer opened from that header, a tab bar and a header that wraps. */
 
 .sh-frame { display: flex; height: 100vh; overflow-x: clip; background: var(--ground); }
 
@@ -106,7 +106,7 @@
 /* What only a phone draws. */
 .sh-tabs, .sh-scrim, .sh-back { display: none; }
 
-/* A phone: the page scrolls as a whole, the sidebar is a drawer over it, and five tabs sit at the foot. */
+/* A phone: the page scrolls as a whole, the sidebar is a drawer over it as dense as a desk's, opened from the header, and four tabs sit at the foot. */
 @media (max-width: 760px) {
   html:has(.sh-frame-drawer) { overflow: hidden; }
   .sh-frame { display: block; height: auto; min-height: 100dvh; overflow-x: clip; }
@@ -116,10 +116,11 @@
   .sh-scrim { display: block; position: fixed; z-index: 49; inset: 0; padding: 0; border: 0; background: rgb(0 0 0 / 0.45); animation: sh-scrim-in 0.2s ease-out; }
   .sh-top { margin-top: 0; }
   .sh-rule { margin-top: 0; }
-  .sh-row { height: 44px; font-size: 15px; }
-  .sh-org-pick { height: 44px; }
-  .sh-world { height: 34px; font-size: 13px; }
-  .sh-icon { width: 40px; height: 40px; }
+  .sh-menu { gap: 12px; }
+  .sh-row { height: 36px; font-size: 14px; }
+  .sh-org-pick { height: 38px; }
+  .sh-world { height: 28px; font-size: 12.5px; }
+  .sh-icon { width: 34px; height: 34px; }
   .sh-fold { display: none; }
   .sh-me-menu { width: calc(100% + 6px); }
 
@@ -134,12 +135,12 @@
   .sh-head[data-open] .sh-crumb-row, .sh-head[data-open] .sh-crumb-icon { display: none; }
   .sh-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sh-fill { display: none; }
-  .sh-back { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; margin-left: -8px; border-radius: 8px; color: var(--ink); }
+  .sh-back { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; margin-left: -8px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .sh-back:active { background: var(--panel); }
   .sh-notices { height: 36px; padding: 0 10px; }
   .sh-tools { margin-left: auto; }
 
-  .sh-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; z-index: 25; inset: auto 0 0; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: linear-gradient(var(--ground), var(--ground)), var(--panel); }
+  .sh-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: fixed; z-index: 25; inset: auto 0 0; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: linear-gradient(var(--ground), var(--ground)), var(--panel); }
   .sh-tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 56px; padding: 0; border: 0; background: transparent; color: var(--quiet); font-size: 11px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .sh-tab-on { color: var(--accent-ink); }
   .sh-tab-count { position: absolute; top: 5px; left: calc(50% + 6px); min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--good); color: var(--on-solid); font-size: 10.5px; font-weight: 600; line-height: 17px; text-align: center; }
