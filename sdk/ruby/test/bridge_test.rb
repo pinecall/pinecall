@@ -262,6 +262,9 @@ class BridgeTest < Minitest::Test
       <% if call[:claimed] -%>
       Ve la página <%= call[:claimed] %>.
       <% end -%>
+      <% if call.dig(:notes, :aviso) -%>
+      Consultó por <%= call.dig(:notes, :aviso, :codigo) %>.
+      <% end -%>
     ERB
 
     # Busca el horario.
@@ -327,5 +330,16 @@ class BridgeTest < Minitest::Test
     gateway.settle
 
     assert_includes call.prompt, "Ve la página 4821."
+  end
+
+  def test_a_note_left_while_the_call_runs_reaches_the_view_at_once
+    gateway = Pinecall::Testing::Gateway.new
+    Pinecall.mount(Buscadora, client: gateway)
+    call = gateway.call_started
+
+    gateway.deliver("contact.noted", { key: "aviso", data: { codigo: "DLA8572978" } }, call: call.id)
+    gateway.settle
+
+    assert_includes call.prompt, "Consultó por DLA8572978."
   end
 end

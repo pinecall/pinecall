@@ -41,6 +41,9 @@ from pinecall.wire.events_turn import EventReceived, MemoryOps
 from pinecall.wire.frames import WireModel
 from pinecall.wire.parts import ToolSpec
 
+# The entries after which the view is drawn again though no field moved.
+REDRAWN_BY = frozenset({"turn.user", "call.claimed", "contact.noted"})
+
 logger = logging.getLogger("pinecall")
 
 
@@ -286,8 +289,9 @@ def follow(served: Live) -> None:
             served.remembered = recalled(event)
             synced(served)
             served.jobs.put_nowait(lambda: remembered(served, event))
-        # The view answers the turn being taken; a claim lets the caller see the page.
-        if turned(type_, world, served.screened) or type_ in ("turn.user", "call.claimed"):
+        # The view answers the turn being taken; a claim lets the caller see the page; a note an
+        # app left for the contact (`call.notes`) changes the view without moving a field.
+        if turned(type_, world, served.screened) or type_ in REDRAWN_BY:
             synced(served)
 
     served.stops |= {"state": agent.on_change(changed), "entries": call.on_any(heard)}

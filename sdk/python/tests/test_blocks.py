@@ -47,6 +47,9 @@ Se cortó su llamada anterior.
 {% if call.claimed %}
 Ya ve la página {{ call.claimed }}.
 {% endif %}
+{% if call.notes.aviso %}
+Consultó por {{ call.notes.aviso.codigo }}.
+{% endif %}
 """
 
     @tool(stage="identify")
@@ -111,6 +114,8 @@ def test_what_is_remembered_decides_a_sentence_and_never_reaches_a_block(clinica
 def test_the_view_reads_what_surrounds_the_call_and_not_only_the_state(clinica: Clinica) -> None:
     assert "Se cortó su llamada anterior." in render(clinica, resumed=True)["view"]
     assert "Ya ve la página 4821." in render(clinica, Line(claimed="4821"))["view"]
+    noted = Line(notes={"aviso": {"codigo": "DLA8572978"}})
+    assert "Consultó por DLA8572978." in render(clinica, noted)["view"]
 
 
 def test_a_template_is_laid_out_for_a_person_and_the_ragged_edges_come_off(

@@ -5,6 +5,9 @@ All notable changes to `@pinecall/agents`, the package a tenant writes an agent 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version numbers and tags are the
 maintainer's call, so everything sits under Unreleased until one is cut.
 
+## Unreleased
+- **A note left while the call runs reaches the prompt at once.** `contact.noted` draws the view again, as a claim does: until now the view was drawn on the person's next turn, too late for the model's answer to it.
+
 ## 0.11.55 — a flow reads an email: a model reads it with no agent, a key is seen once, and a note waits for the person's next conversation (2026-11-30)
 - **`await step.note(phone, "aviso", notice, { for: "30d" })` leaves a note for whoever writes or calls from a number.** Their next conversation opens with it as `this.call.notes["aviso"]`, and one going on now is told it at once (the entry `contact.noted`). The same key written again replaces it; `for` is 90 days at most, the data any JSON of 16 KB. Needs a gateway at this release; a `call.started` that carries notes is refused by an SDK before it.
 - **`app.onMail(name, [filter], (mail, step) => …)`: a flow an email starts, with the email typed.** `mail.subject`,

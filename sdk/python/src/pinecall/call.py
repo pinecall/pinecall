@@ -64,14 +64,16 @@ Passing = Callable[["type | str", Mapping[str, object]], Awaitable[str]]
 
 @dataclass(frozen=True)
 class Line:
-    """The call as the prompt reads it: its channel, its medium, the page's code it claimed.
+    """The call as the prompt reads it: its channel, its medium, the page's code, its notes.
 
-    With no call at all (`pinecall prompt`), a phone call's.
+    With no call at all (`pinecall prompt`), a phone call's. `notes` is what an app left for
+    whoever is on the line (`step.note`): a view reads `call.notes.aviso`.
     """
 
     channel: Channel = "phone"
     medium: Medium | None = None
     claimed: str | None = None
+    notes: JsonObject = field(default_factory=JsonObject)
 
 
 @dataclass(frozen=True)
@@ -154,7 +156,7 @@ class CallWorld:
 
     def line(self) -> Line:
         """The call as the prompt reads it."""
-        return Line(self.channel, self.medium, self.claimed)
+        return Line(self.channel, self.medium, self.claimed, self.notes)
 
     # ── the verbs ──
 

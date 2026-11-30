@@ -239,7 +239,8 @@ module Pinecall
     # reaches `on_memory`, after the view already says it.
     def rerendered(serving, call, event)
       case event.type
-      when "turn.user", "call.claimed" then sync(serving, call)
+      # A note an app left for the contact (`call.notes`) changes the view without moving a field, as a claim does.
+      when "turn.user", "call.claimed", "contact.noted" then sync(serving, call)
       when "memory.ops"
         serving.remembered = words_recalled(event.data)
         sync(serving, call)
@@ -298,7 +299,7 @@ module Pinecall
     # Send only blocks whose text changed since this call's last send: identical re-sends waste
     # the provider's prompt cache. Unsent blocks count as empty.
     def sync(serving, call)
-      line = { channel: call.channel || "web", from: call.from, claimed: serving.world.claimed }
+      line = { channel: call.channel || "web", from: call.from, claimed: serving.world.claimed, notes: serving.world.notes }
       begin
         rendered = Prompt.render(serving.agent, resumed: serving.resumed, remembered: serving.remembered, line:, rules: serving.rules)
         visible = visible_tools(serving)

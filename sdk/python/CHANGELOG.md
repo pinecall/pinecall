@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **A note left while the call runs reaches the prompt at once**, and a view reads the notes as `call.notes`.
+
 ## 0.11.55 — a flow reads an email: a model reads it with no agent, a key is seen once, and a note waits for the person's next conversation (2026-11-30)
 - **`step.seen(key, within="30d")`: whether another run passed here already**, marked as it is asked of; a mark of a run that failed does not count. **What a flow's function returns is kept on its run**, as what came of it. **`step.template(…, retry=(3, "10m"))`** tries again while what refused the send may pass (`Templated.transient`).
 - **`app.agent(Agent)`: an agent the app holds with no line**, for its flows: one they call, text or send a template with.
@@ -14,16 +17,13 @@
 - **`step.template` sends a WhatsApp template from a flow.** `await step.template(visit["phone"], Reminder, "visit_reminder", language="en_US", variables=["Ana", "9:30"])` sends the template approved at Meta as the agent and answers a `Templated(sent, simulated, message_id, from_, refused, message)`. In the sandbox it is answered `simulated` and never sent. Needs a gateway at this release.
 
 ## 0.11.53 — a benchmark of your agent from one command: spoken calls placed by a callers service, a report that plays every call, and a gate for CI (2026-11-26)
-
 - **The state a call opens in is the call's: every agent that takes it starts from it.** A golden's, a persona's or `?state=`'s state was set on the instance that answered and no other. A call passed to a teammate now sets it on the instance that takes it too, after its `on_call`, in the fields that class declares; so does a call that comes back to the agent that answered it, which found a new instance with none of it. What an instance changed before it passed the call on is still gone with it: `call.shared` is what outlives a pass.
 - **`step.text` writes the first email of a thread** to an address: `step.text("ana@example.org", Reminder, subject="Your visit", instruction="Remind Ana of her cleaning.")`, its words given or left to the agent; `metadata` and `instruction` are `step.call`'s, for an SMS too.
 
 ## 0.11.52 — the callers an agent is tested with live in its test folder, beside its goldens; one Calls page lists every conversation (2026-11-19)
-
 - **An agent's test callers live in `agents/<slug>/test/personas.py`, beside its goldens.** Every `own_persona(…)` at the file's top level is the agent's own, whatever its name, and `ON = ["in-a-hurry", …]` names Pinecall's that are on; the serve entry loads the file with the class. `personas = personas(…)` on the class still works where there is no such file, and `pinecall start` says once that their place is the file; a class with both is refused. `judges` stay on the class.
 
 ## 0.11.51 — live is somebody on the line and never a written conversation; Emails is a page of its own, with a mailbox's server and the org's template in an agent's channels (2026-11-19)
-
 - Released with the runtime: nothing of this package changed.
 
 ## 0.11.50 — an agent answers email, each thread its own conversation, its replies set in the org's layout (2026-11-19)

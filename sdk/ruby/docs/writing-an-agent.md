@@ -357,7 +357,8 @@ and a sentence when nobody did, or when the call ended first. `knowledge.search`
 `call.search`) asks the gateway, which searches the bases attached to the agent and logs what it
 found, and answers an array of `Pinecall::CallWorld::Found` — `path`, `heading` and `text` each;
 a class that searches says so when it registers, so a world with no base attached is refused
-then and not mid-call. A view can ask `call[:claimed]` for the page code this call claimed.
+then and not mid-call. A view can ask `call[:claimed]` for the page code this call claimed, and `call[:notes]` for
+what an app left for whoever is on the line (`step.note`); a note left while the call runs redraws the view at once.
 
 There is no LiveKit here and no escape hatch to it: a need the room cannot express is a new
 command with a name.

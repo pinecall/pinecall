@@ -125,7 +125,7 @@ module Pinecall
 
     # The view's scope: state, call context, and remembered facts (queryable, never printed).
     def reading_for(agent, resumed: false, remembered: [], line: nil)
-      Reading.new(agent.snapshot.merge(resumed:, call: line || { channel: "web" }), remembered)
+      Reading.new(agent.snapshot.merge(resumed:, call: line || { channel: "web", notes: {} }), remembered)
     end
 
     # What `Pinecall::Serve`'s `prompt` prints: every block under its header.

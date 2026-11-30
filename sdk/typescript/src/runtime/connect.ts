@@ -319,8 +319,9 @@ function follow(link: Live, call: SdkCall): void {
       // Re-render on the user's turn so the view reflects the turn being answered, not the previous
       // one. The gateway holds the LLM request while lookups run (runtime's session/lookups.py).
       if (turned(event.type, world, link.screened) || event.type === "turn.user") sync(link, call);
-      // A claim changes the view (the caller can now see the page) without moving a field.
-      if (event.type === "call.claimed") sync(link, call);
+      // A claim changes the view (the caller can now see the page) without moving a field; so does a note an app
+      // left for the contact while the call runs (`call.notes`), which must reach the prompt before their next turn.
+      if (event.type === "call.claimed" || event.type === "contact.noted") sync(link, call);
     }),
   );
 }

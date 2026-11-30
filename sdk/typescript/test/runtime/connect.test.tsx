@@ -167,6 +167,33 @@ it("renders again when memory recalls something about the caller", async () => {
   expect(String(sent[0]?.["text"])).toContain("Ofrece primero las horas de su médico habitual");
 });
 
+/** Reads in its view what an app left for whoever is on the line. */
+class Anotada extends ClinicaNorte {
+  override render() {
+    const aviso = this.call.notes["aviso"] as { codigo?: string } | undefined;
+    return (
+      <>
+        {super.render()}
+        {aviso === undefined ? null : <p>Consultó por {aviso.codigo}.</p>}
+      </>
+    );
+  }
+}
+
+it("renders again when an app leaves a note for the caller while the call runs", async () => {
+  await connected(Anotada);
+  started();
+  await settled();
+  const before = commands("prompt.set").length;
+
+  gateway.emit(SLUG, CALL, "contact.noted", { key: "aviso", data: { codigo: "DLA8572978" } });
+  await settled();
+
+  const sent = commands("prompt.set").slice(before);
+  expect(sent.map((data) => data["name"])).toEqual(["view"]);
+  expect(String(sent[0]?.["text"])).toContain("Consultó por DLA8572978.");
+});
+
 const remembered: { call: string; ops: string[] }[] = [];
 
 /** Records what `onMemory` is handed. */

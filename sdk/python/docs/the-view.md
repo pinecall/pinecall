@@ -56,6 +56,7 @@ In scope:
 |---|---|
 | every state field, by its own name | derived fields (a public `@property`) included |
 | `call.channel`, `call.medium`, `call.claimed` | the call: `phone`, `web` or `whatsapp`; `voice` or `text`; the page's code it claimed, or none |
+| `call.notes` | what an app left for whoever is on the line (`step.note`), key by key: `{% if call.notes.aviso %}`; a note left while the call runs redraws the view at once |
 | `resumed` | the call picks up one that was cut |
 | `remembers("…")` | whether memory holds something about this caller matching those words |
 
