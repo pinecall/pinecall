@@ -90,6 +90,9 @@ class StageOptions(Schema):
     # What every request of an llm stage carries beside the conversation, in the vendor's own
     # field names (`{"thinking": {"type": "disabled"}}`): livekit's extra_kwargs, each request.
     request: dict[str, Any] = Field(default_factory=dict[str, Any])
+    # The model is asked at the agent's temperature; false for one whose vendor refuses any
+    # (Anthropic's Claude 5.5 models answer 400 "`temperature` is deprecated"), so it samples its own.
+    takes_temperature: bool = True
 
 
 class KeptVoice(Schema):

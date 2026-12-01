@@ -63,7 +63,7 @@ colleague reads the org's own. Empty when no app ever declared the agent here, o
 `if_version` is about the scope being written. `config` carries only the knobs the row set: `voice`,
 `tts`, `tts_model`, `stt`, `llm` (the three model knobs take `vendor/model`, a vendor alone to keep
 its own default model for the ears and the voice; for `llm` and `judge` a vendor alone is refused, a model is named — or a model alone, kept as `vendor/model` on the vendor the corner ran before, else the class's or the default), `temperature` (the
-model's, in its vendor's range; unset, the vendor's default), `end_of_turn` (who ends the
+model's, in its vendor's range; unset, the vendor's default; left out for a model the providers row says takes none), `end_of_turn` (who ends the
 caller's turn: `stt`, the ears themselves where the row says they can, `livekit` or `smart-turn`, a
 model on the worker; unset, the row's choice for the vendor), `llm_builds`, `stt_builds`,
 `tts_builds` (a class of the stage's plugin other than its default, dots reaching into a module of

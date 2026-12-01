@@ -1690,7 +1690,7 @@ take, is refused in its own words. **They run only on the org's own key for the 
 Pinecall lends, the set is refused with `llm options and builds run on the org's own openai key, and
 this agent's llm would run on the platform's: add yours with pinecall providers add openai, or take them
 out` — an option can point a plugin at another server, and a lent key never goes anywhere but the
-vendor. `--temperature` is the model's, in the vendor's own range, and runs on any key; a model that takes none (Anthropic's Haiku 5.5 and later refuse it) refuses the set in the vendor's words.
+vendor. `--temperature` is the model's, in the vendor's own range, and runs on any key; a model the providers row says takes none (`takes_temperature: false`: Anthropic's Sonnet 5.5 and Haiku 5.5) is asked without it, at its own.
 
 **A voice call can run on a realtime model while a written call keeps the LLM.** `pinecall
 providers` lists, per vendor, the models that hear and speak themselves (xAI's `grok-voice-3.0`,

@@ -1,8 +1,10 @@
 {
   "llm/anthropic/claude-haiku-5-5": {
     "options": {"caching": "ephemeral", "max_tokens": 4096},
-    "request": {"output_config": {"effort": "low"}}
+    "request": {"output_config": {"effort": "low"}},
+    "takes_temperature": false
   },
+  "llm/anthropic/claude-sonnet-5-5": {"takes_temperature": false},
   "llm/google/gemini-3.8-flash": {"request": {"thinking_config": {"thinking_level": "low"}}},
   "llm/openai/gpt-6-luna": {"request": {"reasoning_effort": "none"}},
   "stt/assemblyai": {"ends_the_turn": true},

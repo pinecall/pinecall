@@ -114,12 +114,14 @@ def test_a_new_machine_is_told_how_each_vendor_builds_the_models_it_is_offered(m
     assert scribe is not None and scribe.commits_when_told
     thinking = row.options_for(Stage.llm, "google", "gemini-3.8-flash")
     assert thinking is not None and thinking.request == {"thinking_config": {"thinking_level": "low"}}
+    sonnet = row.options_for(Stage.llm, "anthropic", "claude-sonnet-5-5")
+    assert sonnet is not None and not sonnet.takes_temperature
 
 
 def test_a_vendor_this_install_does_not_carry_is_told_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     """A row naming a vendor nobody installed is refused where it is written, so its lines are left out."""
     every_vendor_installed(monkeypatch, "anthropic")
-    assert set(list_stage_options()) == {"llm/anthropic/claude-haiku-5-5"}
+    assert set(list_stage_options()) == {"llm/anthropic/claude-haiku-5-5", "llm/anthropic/claude-sonnet-5-5"}
 
 
 def test_a_detector_asked_for_takes_the_end_of_the_turn_from_ears_that_end_it(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -50,7 +50,9 @@ Rows of `box_settings`, each read and written whole. The console's Box settings 
   `{"thinking": {"type": "disabled"}}`, `{"output_config": {"effort": "low"}}` — the judge's,
   the simulated caller's and a call's alike; a field the runtime asks for itself wins over it. On
   any other stage `request` is `400`. The judge is asked at its model's own temperature: put one
-  in `request` where its model takes it.
+  in `request` where its model takes it. An llm entry with `takes_temperature: false` is asked
+  without the temperature an agent declares, for a model whose vendor refuses any (Anthropic's
+  `claude-sonnet-5-5` and `claude-haiku-5-5`): it samples at its own.
   How a spoken turn ends is the ears' `tuning` too, `"stt/<vendor>": {ends_the_turn, commits_when_told,
   turn_model}`: ears with `ends_the_turn` close the turn themselves; the others get a local model that
   reads it off the caller's audio on the worker's CPU, no transcript: `turn_model` `smart-turn-v3`

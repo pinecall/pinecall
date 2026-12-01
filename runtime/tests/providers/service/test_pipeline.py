@@ -112,6 +112,17 @@ def test_a_test_room_that_sets_the_temperature_alone_runs_the_defaults_model() -
     assert (built.llm.model, built.llm.options["temperature"]) == (acme.MODEL, 0.2)
 
 
+# Sonnet 5.5 refused a kickboxing agent's temperature 0.2 on every turn of its simulations (2026-12-01).
+def test_a_model_the_row_says_takes_no_temperature_is_asked_without_the_agents() -> None:
+    """The row's `takes_temperature: false` leaves the agent's temperature out; its other options stay."""
+    row = _tuned().model_dump(mode="json")
+    row["tuning"][f"llm/{acme.ACME}/{acme.MODEL}"]["takes_temperature"] = False
+    thinking = Stages(llm=Model(vendor=acme.ACME, model=acme.MODEL, temperature=0.2))
+    ran = pipeline.thinking_of(thinking, Catalog.model_validate(row), Keyring(box={acme.ACME: "box-key"}))
+    assert "temperature" not in ran.options
+    assert ran.options == THE_ROWS_OPTIONS
+
+
 def test_an_agents_own_fallbacks_take_the_place_of_the_stages_and_one_with_no_key_is_left_out() -> None:
     keys = Keyring(
         box={acme.ACME: "box-key"},

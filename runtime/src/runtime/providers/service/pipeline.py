@@ -112,11 +112,16 @@ def talking_of(named: Model, keys: Keyring) -> Running:
     return dataclasses.replace(chosen, options=dict(named.options))
 
 
-# A written call runs this stage alone: a call with no voice is not refused for want of one.
+# A written call runs this stage alone: a call with no voice is not refused for want of one. A model
+# the row says takes no temperature is asked without the agent's, which its vendor would refuse on
+# every turn: Sonnet 5.5 refused a kickboxing agent's 0.2 on each of its simulations (2026-12-01).
 def thinking_of(declaration: AgentStages, catalog: Catalog, keys: Keyring) -> Running:
-    """The model an agent thinks with, on its key, at the temperature it declared."""
+    """The model an agent thinks with, on its key, at the temperature it declared where the model takes one."""
     llm = stage_on_its_key(Stage.llm, declaration.llm, catalog, keys)
     if declaration.llm is None or declaration.llm.temperature is None:
+        return llm
+    tuned = stage_options_of(catalog, Stage.llm, llm.vendor, llm.model)
+    if tuned is not None and not tuned.takes_temperature:
         return llm
     return dataclasses.replace(llm, options={**llm.options, "temperature": declaration.llm.temperature})
 

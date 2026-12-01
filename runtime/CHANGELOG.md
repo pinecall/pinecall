@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **A model whose vendor refuses a temperature is asked without the agent's.** A providers row's llm entry takes
+  `takes_temperature: false`; an agent's declared temperature is left out of that model's requests, which sample at
+  the model's own. Anthropic's `claude-sonnet-5-5` and `claude-haiku-5-5` answer 400 "`temperature` is deprecated"
+  on every turn of an agent that declares one; `setup`'s row marks both.
+
 ## 0.11.56 — a note left while a call runs reaches the agent's prompt at once (2026-11-30)
 
 - Released with the SDKs: nothing of this package changed.
