@@ -22,16 +22,8 @@ export const MENU: readonly Group[] = [
       { path: "/apps", name: "Apps", icon: "apps" },
       { path: "/agents", name: "Agents", icon: "agents" },
       { path: "/knowledge", name: "Knowledge", icon: "knowledge" },
-    ],
-  },
-  {
-    title: "Channels",
-    rows: [
-      { path: "/numbers", name: "Numbers", icon: "numbers" },
-      { path: "/mailboxes", name: "Mailboxes", icon: "inbox" },
-      { path: "/whatsapp", name: "WhatsApp", icon: "whatsapp" },
-      { path: "/messenger", name: "Messenger", icon: "messenger" },
-      { path: "/instagram", name: "Instagram", icon: "instagram" },
+      // Every way in (numbers, mailboxes, WhatsApp, Messenger, Instagram) is one row: its page has a tab for each.
+      { path: "/channels", name: "Channels", icon: "numbers" },
     ],
   },
   {

@@ -21,9 +21,11 @@ import "../apps/apps.css";
 import "../configure/configure.css";
 import "./numbers.css";
 
-/** Which book a route is listed in, each its own row of the menu: a phone or SMS number, a mailbox, a WhatsApp number, a Page's Messenger, its Instagram. */
+/** Which book a route is listed in, each a tab of Channels: a phone or SMS number, a mailbox, a WhatsApp number, a Page's Messenger, its Instagram. */
 export type Book = "numbers" | "mailboxes" | "whatsapp" | "messenger" | "instagram";
 export const bookOf = (channel: string): Book => (channel === "email" ? "mailboxes" : channel === "whatsapp" || channel === "messenger" || channel === "instagram" ? channel : "numbers");
+/** The tabs of Channels, in the order they read. */
+const BOOKS: readonly Book[] = ["numbers", "mailboxes", "whatsapp", "messenger", "instagram"];
 const TITLES: Record<Book, string> = { numbers: "Numbers", mailboxes: "Mailboxes", whatsapp: "WhatsApp", messenger: "Messenger", instagram: "Instagram" };
 // A book of one channel names a route by its address alone; Numbers adds the channel past the phone's.
 const ONE_CHANNEL: Record<Book, string | null> = { numbers: null, mailboxes: "email", whatsapp: "whatsapp", messenger: "messenger", instagram: "instagram" };
@@ -31,7 +33,7 @@ const ONE_CHANNEL: Record<Book, string | null> = { numbers: null, mailboxes: "em
 /** Where a route opens: its book's page, then its address, and the channel where the book holds more than one. */
 export function pathOf(number: string, channel: string): string {
   const book = bookOf(channel);
-  return `/${book}/${encodeURIComponent(number)}${book === "numbers" && channel !== "phone" ? `/${channel}` : ""}`;
+  return `/channels/${book}/${encodeURIComponent(number)}${book === "numbers" && channel !== "phone" ? `/${channel}` : ""}`;
 }
 
 // What each book says with nothing in it, and the button that adds the first.
@@ -66,7 +68,7 @@ export function useNumbers(): { rows: NumberRow[] | null; carriers: Carrier[]; c
 
 /** One book of the menu: a mailbox, a WhatsApp number or a Page is never listed with the phone's numbers. */
 export function NumbersPage({ book = "numbers" }: { book?: Book }): ReactNode {
-  const HOME = `/${book}`;
+  const HOME = `/channels/${book}`;
   const said = EMPTY[book];
   // A phone opens on the list, a tap away from each one; a desk opens the first beside it.
   const phone = usePhone();
@@ -85,7 +87,7 @@ export function NumbersPage({ book = "numbers" }: { book?: Book }): ReactNode {
   const wanted = filter.trim().toLowerCase();
   const shownRows = (rows ?? []).filter((one) => wanted === "" || `${one.route.number ?? ""} ${addressSaid(one, carriers)} ${one.route.agent}`.toLowerCase().includes(wanted));
 
-  // The menu's row names the page, and the page opens on the first of its list, in the address like any other.
+  // The tab names the page, and the page opens on the first of its list, in the address like any other.
   if (!phone && rows !== null && asked === undefined && rows[0]?.route.number != null) return <Navigate to={pathOf(rows[0].route.number, rows[0].route.channel)} replace />;
   // A channel another book holds, named in this one's address (`/numbers/<n>/whatsapp`, written before WhatsApp had a page), opens there.
   if (asked !== undefined && bookOf(on) !== book) return <Navigate to={pathOf(asked, on)} replace />;
@@ -104,6 +106,13 @@ export function NumbersPage({ book = "numbers" }: { book?: Book }): ReactNode {
   return (
     <>
       <PageHead open={open === undefined ? undefined : addressSaid(open, carriers)} />
+      <nav className="app-tabs" aria-label="Channels">
+        {BOOKS.map((one) => (
+          <NavLink key={one} to={`/channels/${one}`} className={({ isActive }) => (isActive ? "app-tab app-tab-on" : "app-tab")}>
+            {TITLES[one]}
+          </NavLink>
+        ))}
+      </nav>
       <div className="app-layout">
         <aside className="app-list" aria-label={TITLES[book]}>
           <div className="app-list-head">
