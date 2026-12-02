@@ -1,6 +1,7 @@
 """The app's loop: an event to its handlers and the flows it starts, a run a stretch further."""
 
 import asyncio
+import contextlib
 
 import pytest
 
@@ -82,6 +83,9 @@ async def worked_until(working: Working, kept: KeptApp, asks: int) -> None:
             break
         await asyncio.sleep(0.01)
     loop.cancel()
+    # Awaited, so the request it was waiting on closes its connection before the test ends.
+    with contextlib.suppress(asyncio.CancelledError):
+        await loop
 
 
 async def test_the_schedules_are_declared_whole_in_the_apps_zone_before_any_work(
