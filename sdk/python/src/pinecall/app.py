@@ -215,12 +215,9 @@ class VoiceApp:
 
     def flows(self) -> list[Flow]:
         """Every flow the app starts, once each."""
-        found: list[Flow] = []
-        for flows in [*self._starting.values(), [one for one, _ in self._scheduled]]:
-            for one in flows:
-                if one not in found:
-                    found.append(one)
-        return found
+        every = [one for flows in self._starting.values() for one in flows]
+        every += [one for one, _ in self._scheduled]
+        return [one for at, one in enumerate(every) if one not in every[:at]]
 
     def _named_once(self, flow: Flow) -> None:
         if any(one.name == flow.name and one is not flow for one in self.flows()):

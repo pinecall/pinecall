@@ -1,8 +1,7 @@
 # Changelog
 
 ## Unreleased
-- **`app.cron("*/15 * * * *", flow)`: a flow on a schedule.** Five fields read in the app's `timezone` (UTC without one); each run's input is `{"at": …, "cron": …}`. The process declares the app's whole set when its flow loop starts and again after an outage (`PUT /v1/apps/{app}/schedules`), so a release that dropped a cron drops it; an expression that is not five fields of digits, `*`, `,`, `-` and `/`, or one flow on one cron twice, raises `DeclarationRefused`. Needs a gateway at this release.
-- **`await step.text(to, Agent, words, channel="whatsapp")` sends the words on WhatsApp**, only within Meta's 24 hours since the contact last wrote: past them nothing is sent and the step answers `Texted(sent=False, …)`. In the sandbox it is answered `Texted.simulated` and nothing leaves.
+- **`app.cron("*/15 * * * *", flow)`: a flow on a schedule.** Five fields read in the app's `timezone` (UTC without one); each run's input is `{"at": …, "cron": …}`. The process declares the app's whole set when its flow loop starts and again after an outage (`PUT /v1/apps/{app}/schedules`), so a release that dropped a cron drops it; an expression that is not five fields of digits, `*`, `,`, `-` and `/`, or one flow on one cron twice, raises `DeclarationRefused`. Needs a gateway at this release. **`await step.text(to, Agent, words, channel="whatsapp")` sends the words on WhatsApp**, only within Meta's 24 hours since the contact last wrote: past them nothing is sent and the step answers `Texted(sent=False, …)`. In the sandbox it is answered `Texted.simulated` and nothing leaves.
 
 ## 0.11.56 — a note left while a call runs reaches the agent's prompt at once (2026-11-30)
 - **A note left while the call runs reaches the prompt at once**, and a view reads the notes as `call.notes`.
@@ -13,9 +12,7 @@
 - **`await step.extract(text, Schema, instructions=..., model=...)`: a model reads words into an object, with no agent.** It counts as one written turn of the org and its spend is listed in the org's usage under the app; no call is opened; the answer is read into the pydantic model, and `ExtractRefused` says what refused it. **`await step.note(phone, "aviso", notice, for_="30d")` leaves a note for whoever writes or calls from a number**: their next conversation opens with it as `self.call.notes["aviso"]`, and one going on is told it at once (`contact.noted`); a gateway at this release, and an SDK at this release to read a `call.started` that carries notes.
 
 ## 0.11.54 — Messenger and Instagram are channels an agent answers; a WhatsApp template from every surface, its words opening the conversation (2026-11-27)
-- **Two channels: `messenger` and `instagram`.** A call's `channel` may be a Facebook Page's Messenger or the Instagram account
-  linked to it; both are written (`medium` text), and each has the framework's own rules (`channelRules.messenger`,
-  `channelRules.instagram`), which an agent may replace with its own.
+- **Two channels: `messenger` and `instagram`.** A call's `channel` may be a Facebook Page's Messenger or the Instagram account linked to it; both are written (`medium` text), and each has the framework's own rules (`channelRules.messenger`, `channelRules.instagram`), which an agent may replace with its own.
 - **`step.template` takes `text=` and `metadata=`.** `text`, what the template says once filled, opens the contact's conversation as its first turn, so their answer reaches the agent with those words before it; `Templated.call` is that conversation.
 
 - **`step.template` sends a WhatsApp template from a flow.** `await step.template(visit["phone"], Reminder, "visit_reminder", language="en_US", variables=["Ana", "9:30"])` sends the template approved at Meta as the agent and answers a `Templated(sent, simulated, message_id, from_, refused, message)`. In the sandbox it is answered `simulated` and never sent. Needs a gateway at this release.
@@ -32,8 +29,7 @@
 
 ## 0.11.50 — an agent answers email, each thread its own conversation, its replies set in the org's layout (2026-11-19)
 
-- **The channel `email`**: a call's `channel` may say it, it is written (`medium: text`), and the built-in rules tell
-  the model to write a whole email in one message; `channelRules` (`channel_rules`) takes `email` for the agent's own.
+- **The channel `email`**: a call's `channel` may say it, it is written (`medium: text`), and the built-in rules tell the model to write a whole email in one message; `channelRules` (`channel_rules`) takes `email` for the agent's own.
 
 ## 0.11.49 — a flow writes to somebody by SMS, and an open written conversation reads as open (2026-11-18)
 
@@ -63,8 +59,7 @@
 
 ## 0.11.42 — a machine of your own sets up from nothing, a refused call says why, and the night's retention runs again (2026-11-17)
 
-- **A rule's judge reads what the call carried.** `app.rule("…")` adds a judge to every agent of the app; it read the
-  call's words alone, so an amount the agent read out of a document broke a rule about where amounts come from. The
+- **A rule's judge reads what the call carried.** `app.rule("…")` adds a judge to every agent of the app; it read the call's words alone, so an amount the agent read out of a document broke a rule about where amounts come from. The
   judge now reads the call's evidence too (`reads=("evidence",)`: the documents searched, the tools' answers, the state).
 
 ## 0.11.41 — the CLI answers in colour, an assistant connects by an address, and a dead worker's call goes on (2026-11-16)
