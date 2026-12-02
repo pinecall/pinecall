@@ -95,7 +95,10 @@ export class Lines {
     if (who === "agent") {
       widget.onArrived?.();
       const standIn = this.list.querySelector(".hello");
-      if (standIn) {
+      // A greeting said before this page listened never arrives: once the visitor has written, the stand-in
+      // is the greeting, and what comes is the answer, below their line, never in the greeting's place.
+      if (standIn && this.list.querySelector("li.user")) standIn.className = "agent";
+      else if (standIn) {
         // The stand-in becomes the greeting's own line: nothing disappears, nothing is typed again.
         standIn.className = "agent";
         this.streams.set(id, standIn);
