@@ -225,10 +225,14 @@ class Threads:
             return _not_served(call, "another gateway holds its thread")
         async with live.sessions.begin() as session_:
             route = await telephony.find_route_at(session_, contact.channel, contact.number)
+            # Meta's id of our number or Page, which a message of theirs carries: the account the route names.
+            contact = contact if route is None else dataclasses.replace(contact, phone_number_id=route.account or "")
             reaches = None if route is None else await way_to(session_, live, route, contact)
             running = None if reaches is None else await written.resume_written(session_, live, registration, call)
-        if route is None or reaches is None:
-            return _not_served(call, f"nothing routes or answers {contact.number} on {contact.channel.value}")
+        if route is None:
+            return _not_served(call, f"no route answers {contact.number} on {contact.channel.value}")
+        if reaches is None:
+            return _not_served(call, f"nothing answers from {contact.number}: no Meta token or account for it")
         if running is None:
             return _not_served(call, "its log could not be served again")
         thread = OpenThread(session=running, inbound=contact, reaches=reaches)
