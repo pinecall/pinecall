@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { prettyNumber } from "@pinecall/core/calls";
 import { seconds, type Median } from "@pinecall/core/metrics";
 import { type CallScore } from "@pinecall/core/wire/events-call";
 import { type State } from "@pinecall/core/wire/state";
@@ -163,6 +164,17 @@ function VisitorPart({ visitor }: { visitor: Visitor }): ReactNode {
   );
 }
 
+// Who the conversation is with: the name their WhatsApp or the contact book gives, and the number to reach them on.
+function ContactPart({ name, number }: { name: string | null; number: string }): ReactNode {
+  return (
+    <section className="calls-part" aria-label="The contact">
+      <span className="dash-eyebrow">Contact</span>
+      {name !== null && name !== "" && <p className="calls-contact-name">{name}</p>}
+      <p className="calls-contact-number">{prettyNumber(number)}</p>
+    </section>
+  );
+}
+
 export function DetailsPanel({
   call,
   watched,
@@ -202,11 +214,13 @@ export function DetailsPanel({
   const number = (state.direction === "outbound" ? state.to : state.from) ?? null;
   // Where a web visitor was is on the call's row of the list, never in its log.
   const seen = person?.lines.find((one) => one.call === call)?.visitor;
+  const named = person?.lines.find((one) => one.call === call)?.caller?.name ?? person?.name ?? null;
   return (
     // Escape belongs to the desk's fields here, and a stray one must not fold a call being worked.
     <SidePanel title="Details" icon="quality" width={420} closesOnEscape={false} onClose={onClose}>
       {step !== undefined && <TraceStep bar={step} onClose={onLetGo} />}
       {live && supervises && <Desk line={line} spoken={spoken} asked={state.attention ?? null} />}
+      {number !== null && number.startsWith("+") && <ContactPart name={named} number={number} />}
       {over && (
         <section className="calls-part" aria-label="What it came to">
           <span className="dash-eyebrow">Outcome</span>

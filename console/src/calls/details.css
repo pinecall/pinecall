@@ -4,6 +4,9 @@
 .calls-part-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
 .calls-outcome { font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
 
+.calls-contact-name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.calls-contact-number { font-size: 15px; font-variant-numeric: tabular-nums; user-select: all; }
+
 .calls-link { align-self: flex-start; padding: 0; border: 0; background: transparent; color: var(--quiet); font-size: 12.5px; cursor: pointer; }
 .calls-link:hover:not(:disabled) { color: var(--ink); }
 .calls-link:disabled { cursor: default; }
