@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.57 — an app's flows run on a cron, a flow writes on WhatsApp inside the 24 hours, and the web chat says what the agent is doing (2026-12-02)
 
 - **A participant reads which tool runs.** The public projection keeps `tool.call` with its `call_id` and `name`,
   never its arguments, so a page can say what the agent is doing while its reply waits. The widget's `tools`

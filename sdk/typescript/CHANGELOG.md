@@ -5,7 +5,7 @@ All notable changes to `@pinecall/agents`, the package a tenant writes an agent 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version numbers and tags are the
 maintainer's call, so everything sits under Unreleased until one is cut.
 
-## Unreleased
+## 0.11.57 — an app's flows run on a cron, a flow writes on WhatsApp inside the 24 hours, and the web chat says what the agent is doing (2026-12-02)
 - **`app.cron("*/15 * * * *", flow)`: a flow on a schedule.** Five fields read in the app's `timezone` (UTC without
   one); each run's input is `{ at, cron }`. The process declares the app's whole set when its flow loop starts and
   again after an outage (`PUT /v1/apps/{app}/schedules`), so a release that dropped a cron drops it; an expression

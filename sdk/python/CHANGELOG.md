@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.57 — an app's flows run on a cron, a flow writes on WhatsApp inside the 24 hours, and the web chat says what the agent is doing (2026-12-02)
 - **`app.cron("*/15 * * * *", flow)`: a flow on a schedule.** Five fields read in the app's `timezone` (UTC without one); each run's input is `{"at": …, "cron": …}`. The process declares the app's whole set when its flow loop starts and again after an outage (`PUT /v1/apps/{app}/schedules`), so a release that dropped a cron drops it; an expression that is not five fields of digits, `*`, `,`, `-` and `/`, or one flow on one cron twice, raises `DeclarationRefused`. Needs a gateway at this release. **`await step.text(to, Agent, words, channel="whatsapp")` sends the words on WhatsApp**, only within Meta's 24 hours since the contact last wrote: past them nothing is sent and the step answers `Texted(sent=False, …)`. In the sandbox it is answered `Texted.simulated` and nothing leaves.
 
 ## 0.11.56 — a note left while a call runs reaches the agent's prompt at once (2026-11-30)
