@@ -218,9 +218,9 @@ export function DetailsPanel({
   return (
     // Escape belongs to the desk's fields here, and a stray one must not fold a call being worked.
     <SidePanel title="Details" icon="quality" width={420} closesOnEscape={false} onClose={onClose}>
+      {number !== null && number.startsWith("+") && <ContactPart name={named} number={number} />}
       {step !== undefined && <TraceStep bar={step} onClose={onLetGo} />}
       {live && supervises && <Desk line={line} spoken={spoken} asked={state.attention ?? null} />}
-      {number !== null && number.startsWith("+") && <ContactPart name={named} number={number} />}
       {over && (
         <section className="calls-part" aria-label="What it came to">
           <span className="dash-eyebrow">Outcome</span>
