@@ -55,6 +55,21 @@ class EventRepository(Repository[AppEvent]):
             event.leased_until = until
         return owed
 
+    async def list_named(self, app: App, name: str, most: int) -> Sequence[AppEvent]:
+        """The app's events of one name, heard or not, newest first."""
+        statement = (
+            select(AppEvent)
+            .where(
+                AppEvent.org == app.scope.org,
+                AppEvent.env == app.scope.env,
+                AppEvent.app == app.name,
+                AppEvent.name == name,
+            )
+            .order_by(AppEvent.id.desc())
+            .limit(most)
+        )
+        return (await self.session.execute(statement)).scalars().all()
+
     async def mark_heard(self, app: App, event_id: int, now: datetime) -> bool:
         """The app heard it; whether it was the app's and still owed."""
         scope = app.scope

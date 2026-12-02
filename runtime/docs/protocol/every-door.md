@@ -269,6 +269,7 @@ took) and FastAPI's own schema and its readers (`/openapi.json`, `/v1/docs`, `/v
 | `POST` | `/v1/numbers/address` | numbers | An address of the platform's domain made for an agent (`local`, `agent`, `app?`, `label?`), its mailbox kept and routed. |
 | `DELETE` | `/v1/numbers/{number}` | numbers | Let the number go on a channel (`?channel=` when it answers on two): its route and its admission; the account keeps it. |
 | `GET` | `/v1/numbers/{number}/path` | numbers | What a call to the number goes through now: its carrier, the fence, the environment, the agent. |
+| `GET` | `/v1/numbers/{number}/mail` | calls | The emails an address received, newest first (`?limit=`, 200 at most): sender, name, subject, words, and the conversation each opened; from the app's events when an app reads the address. |
 | `PUT` | `/v1/numbers/{number}/env` | numbers | Move the number into the other environment: its row and the two rules. |
 | `GET` | `/v1/ops/admission` | operator | What a newborn org is given in each environment; nothing limited on a deployment that never said. |
 | `PUT` | `/v1/ops/admission` | operator | What a newborn org is given, replaced whole. |

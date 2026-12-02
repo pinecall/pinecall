@@ -108,6 +108,24 @@ class InboxRepository(Repository[ThreadRead]):
         last = found[limit - 1] if len(found) > limit else None
         return InboxPage(rows=found[:limit], next=None if last is None else f"{last.moved_at!r}:{last.contact}")
 
+    async def list_calls_at(self, scope: Scope, channel: Channel, number: str, *, limit: int) -> list[str]:
+        """The newest calls in the scope's org and env on one of its numbers or addresses, whoever's copy took them."""
+        ours = func.lower(number)
+        statement = (
+            select(CallLogHead.log)
+            .join(CallFact, CallFact.call == CallLogHead.log)
+            .where(
+                CallLogHead.org == scope.org,
+                CallLogHead.env == scope.env,
+                CallLogHead.call.is_not(None),
+                CallFact.channel == channel.value,
+                (func.lower(CallFact.to_number) == ours) | (func.lower(CallFact.from_number) == ours),
+            )
+            .order_by(CallLogHead.started_at.desc().nulls_last(), CallLogHead.log.desc())
+            .limit(limit)
+        )
+        return [str(log) for log in (await self.session.execute(statement)).scalars()]
+
     async def list_calls_with(
         self,
         scope: Scope,

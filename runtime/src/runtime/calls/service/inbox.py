@@ -103,6 +103,11 @@ async def list_open_calls_with(session: AsyncSession, scope: Scope, contacts: Co
 # What a conversation that comes back asks. Taken up again, it is the newest call on its own
 # channel: until 2026-11 it was the newest on any, and a text that came while a WhatsApp thread was
 # open went on that thread's call. What a new one carries on is the newest on any channel.
+async def list_calls_at(session: AsyncSession, scope: Scope, channel: Channel, number: str, *, limit: int) -> list[str]:
+    """The newest calls on one of the org's numbers or addresses in the scope's env, on a channel, newest first."""
+    return await InboxRepository(session).list_calls_at(scope, channel, number, limit=limit)
+
+
 async def list_newest_calls_with(
     session: AsyncSession, scope: Scope, slug: str, contact: str, channel: Channel, *, limit: int
 ) -> list[str]:

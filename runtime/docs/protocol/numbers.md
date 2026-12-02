@@ -230,6 +230,14 @@ is never answered here) and the platform's sentence when the agent took the cont
 nothing ever. `sms_help_reply` answers `HELP` and `INFO` where they arrive; null leaves the word to
 the carrier, and to the model.
 
+## An address's received mail — `GET /v1/numbers/{number}/mail`
+
+What reached one of the org's addresses, newest first, each email `{id, at, sender, sender_name, subject, text, call}`
+(`?limit=`, 100 unless asked, 200 at most), with a key that reads the calls. An address an app reads (`app` on its
+route) keeps each email as that app's event `mail.received`, heard or not, and `call` is null; one its agent answers
+keeps them in its conversations, each email of the person a turn, under the subject the thread opened with, the
+newest forty conversations read. The console's Channels → Mailboxes shows it as the address's inbox.
+
 ## Letting one go, moving one — `DELETE /v1/numbers/{number}`, `PUT /v1/numbers/{number}/env`
 
 `DELETE` removes the route and takes the number off its trunk and its org's rules on its environment's

@@ -18,6 +18,8 @@ from runtime.wire.parts import Supervisor
 
 # An app's runs are read with the key its process serves with, or by who reads the calls.
 ReadsRuns = Annotated[Actor, Depends(Authenticator(KeyScope.app, KeyScope.calls))]
+# An address's received mail is what its conversations hold: read by who reads the calls.
+ReadsMail = Annotated[Actor, Depends(Authenticator(KeyScope.calls))]
 
 
 # ── the app of a path ──

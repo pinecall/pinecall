@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **An address's received mail.** `GET /v1/numbers/{number}/mail` lists the emails an address received, newest
+  first: from the app's `mail.received` events when an app reads it, from its agent's conversations otherwise.
 - **The desk steers an open conversation no gateway runs.** A supervisor's verb (`say`, `whisper`, `takeover`…) or a
   message as the agent on a WhatsApp, SMS, Messenger or Instagram thread that went quiet, or outlived a deploy, answered
   404 "no call … in this key's org and env". The gateway the verb reaches now takes the conversation up from its log, as

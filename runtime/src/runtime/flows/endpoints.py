@@ -6,8 +6,8 @@ from fastapi import APIRouter, Query
 
 from runtime.enums import RunStatus
 from runtime.flows import schemas
-from runtime.flows.auth import TheApp, TheAppRead, TheLiveSide
-from runtime.flows.service import runs, steps
+from runtime.flows.auth import ReadsMail, TheApp, TheAppRead, TheLiveSide
+from runtime.flows.service import mail, runs, steps
 from runtime.handles import TheSessions
 from runtime.live.auth import AppKey
 from runtime.postgres import Session
@@ -81,3 +81,14 @@ async def end_run(app: TheApp, run: str, body: schemas.EndRequest, session: Sess
 async def cancel_run(app: TheApp, run: str, session: Session) -> schemas.RunRow:
     """Stop a run where it stands."""
     return schemas.RunRow.of(await runs.cancel_run(session, app, run))
+
+
+# Beside the number's other doors (telephony), here where both are read: an address an app reads keeps its
+# emails as the app's events, and one its agent answers keeps them in its conversations.
+@router.get("/v1/numbers/{number}/mail")
+async def list_received_mail(
+    number: str, actor: ReadsMail, session: Session, limit: Annotated[int, Query(ge=1, le=200)] = 100
+) -> schemas.ReceivedMailList:
+    """The emails the address received, newest first: who sent each, when, its subject and its words."""
+    received = await mail.list_received(session, actor.scope, number, limit)
+    return schemas.ReceivedMailList(address=number, mail=[schemas.ReceivedMail.model_validate(one) for one in received])

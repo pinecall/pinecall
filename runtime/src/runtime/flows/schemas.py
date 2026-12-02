@@ -137,3 +137,22 @@ class EndRequest(WireModel):
         if len(json.dumps(given)) > MOST_BYTES:
             raise ValueError(f"a run's result is {MOST_BYTES} bytes of JSON at most")
         return given
+
+
+class ReceivedMail(Row):
+    """One email an address received: who sent it, when, its subject and words, and the conversation it opened."""
+
+    id: str
+    at: float
+    sender: str
+    sender_name: str | None = None
+    subject: str
+    text: str
+    call: str | None = None
+
+
+class ReceivedMailList(Row):
+    """GET /v1/numbers/{number}/mail: the emails the address received, newest first."""
+
+    address: str
+    mail: list[ReceivedMail]
