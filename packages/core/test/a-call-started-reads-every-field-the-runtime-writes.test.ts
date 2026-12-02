@@ -37,3 +37,25 @@ it("reads a simulation opened before expects, which carried its pass mark in two
 
   expect(CallStartedSchema.parse(older).persona).toBe("hurried");
 });
+
+it("reads a WhatsApp conversation as production writes it: the day, the contact and the notes an app left", () => {
+  // 2026-12-02: `today` was missing here, the strict schema refused the whole entry, and the console's details
+  // never learnt the number, the name or that the conversation was open.
+  const whatsapp = {
+    channel: "whatsapp",
+    direction: "inbound",
+    from: "+34600000000",
+    to: "+5491100000000",
+    caller: { name: "Berna", phone: "+34600000000" },
+    started_at: 1796213617.3,
+    env: "production",
+    medium: "text",
+    run: null,
+    persona: null,
+    expects: null,
+    today: "2026-12-02",
+    notes: { aviso: { cliente: "Marina", propiedad_id: 3705152 } },
+  };
+
+  expect(CallStartedSchema.parse(whatsapp)).toEqual(whatsapp);
+});
