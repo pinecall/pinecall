@@ -5,7 +5,15 @@ from fastapi import APIRouter
 from runtime.agents.auth import KnownAgent
 from runtime.enums import ReadKind
 from runtime.live import schemas
-from runtime.live.auth import SuperviseKey, TalkKey, TheLive, TheRestagedCall, TheSigner, TheSupervisedCall
+from runtime.live.auth import (
+    SuperviseKey,
+    TalkKey,
+    TheLive,
+    TheRestagedCall,
+    TheSigner,
+    TheSupervisedCall,
+    TheWhatsappThreads,
+)
 from runtime.live.service import commands, desk
 from runtime.postgres import Session
 from runtime.wire.commands import Verb
@@ -34,9 +42,11 @@ async def supervise(
 
 # The body never says who sent it: the credential does.
 @router.post("/v1/calls/{call}/verbs", status_code=202)
-async def send_verb(verb: Verb, supervised: TheSupervisedCall, live: TheLive) -> schemas.VerbResponse:
+async def send_verb(
+    verb: Verb, supervised: TheSupervisedCall, live: TheLive, threads: TheWhatsappThreads
+) -> schemas.VerbResponse:
     """One supervise verb on a live call; the call's log says what it did."""
-    await desk.send_verb(live, supervised, verb)
+    await desk.send_verb(live, supervised, verb, threads)
     return schemas.VerbResponse(call=supervised.call, verb=verb.verb, seq=None)
 
 
@@ -44,10 +54,16 @@ async def send_verb(verb: Verb, supervised: TheSupervisedCall, live: TheLive) ->
 # a business write freely only within 24 h of the contact's last message.
 @router.post("/v1/agents/{slug}/threads/{contact}/messages", status_code=202)
 async def send_thread_message(
-    slug: KnownAgent, contact: str, body: schemas.ThreadMessageRequest, actor: TalkKey, live: TheLive, session: Session
+    slug: KnownAgent,
+    contact: str,
+    body: schemas.ThreadMessageRequest,
+    actor: TalkKey,
+    live: TheLive,
+    threads: TheWhatsappThreads,
+    session: Session,
 ) -> schemas.ThreadMessageResponse:
     """Say something as the agent on the contact's open WhatsApp conversation."""
-    call = await desk.say_as_agent(session, live, actor, slug, contact, body.text)
+    call = await desk.say_as_agent(session, live, actor, slug, contact, body.text, threads)
     return schemas.ThreadMessageResponse(contact=contact, call=call)
 
 

@@ -1,6 +1,7 @@
 """The supervisor's desk: a seat in a live call, to listen or to speak, and the verbs sent to it."""
 
 from dataclasses import dataclass
+from typing import Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -78,9 +79,27 @@ async def take_seat(
 # The body never says who sent it: the credential does. Whichever gateway runs the call's worker
 # stream or its session takes the verb (`commands.deliver`), and a call that refuses it says so on its
 # log and to whoever sent it, whichever gateway the request landed on.
-async def send_verb(live: LiveParts, supervising: Supervising, verb: Verb) -> None:
+class TakesUp(Protocol):
+    """What serves a written conversation that no gateway runs now, from its log: the gateway's threads."""
+
+    async def serve_again(self, call: str) -> bool:
+        """Serve the open conversation here; False for one over, held elsewhere, or not a thread."""
+        ...
+
+
+# An open WhatsApp, SMS, Messenger or Instagram conversation runs on no gateway between two of the contact's
+# messages once it was let go, nor after a deploy: a verb sent to it reached nobody. Taken up here from its
+# log, as the contact's next message would take it up, and the verb is sent again. Until 2026-12-02 the desk
+# answered "no call" on a WhatsApp thread well inside its 24 hours.
+async def send_verb(live: LiveParts, supervising: Supervising, verb: Verb, threads: TakesUp | None = None) -> None:
     """One supervise verb on a live call; the call's log says what it did."""
-    await commands.send_to_live_call(live, supervising.call, commands.SUPERVISOR_VERB, as_sent(supervising.by, verb))
+    sent = as_sent(supervising.by, verb)
+    try:
+        await commands.send_to_live_call(live, supervising.call, commands.SUPERVISOR_VERB, sent)
+    except NotFound:
+        if threads is None or not await threads.serve_again(supervising.call):
+            raise
+        await commands.send_to_live_call(live, supervising.call, commands.SUPERVISOR_VERB, sent)
 
 
 # A verb made here names itself by a default, which the wire leaves out as it does every field nobody
@@ -110,7 +129,7 @@ def supervisor_of(actor: Actor | None, visit: tokens.Visit | None) -> Supervisor
 # contact's newest call of any kind was asked, and a phone call after a thread left the thread
 # unanswerable.
 async def say_as_agent(
-    session_: AsyncSession, live: LiveParts, actor: Actor, slug: str, contact: str, text: str
+    session_: AsyncSession, live: LiveParts, actor: Actor, slug: str, contact: str, text: str, threads: TakesUp
 ) -> str:
     """Say something as the agent on the contact's open WhatsApp or SMS conversation; the call it was said on."""
     with_them = await calls.list_calls_with(session_, actor.scope, slug, contact)
@@ -127,5 +146,5 @@ async def say_as_agent(
     if await live.store.is_sealed(newest):
         raise Conflict(f"{contact}'s conversation went quiet and is sealed: their next message opens a new one")
     by = Supervisor(id=actor.asked_by, name=None if actor.person is None else actor.person.name)
-    await send_verb(live, Supervising(newest, by), SayVerb(text=text))
+    await send_verb(live, Supervising(newest, by), SayVerb(text=text), threads)
     return newest

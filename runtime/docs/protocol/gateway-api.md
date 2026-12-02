@@ -264,7 +264,10 @@ An org is erased whole by the operator: `DELETE /v1/ops/orgs/{named}`
 call: listening is hidden and silent; supervising publishes a microphone and sends verbs.
 `POST /v1/calls/{call}/verbs` takes one verb, `say`, `whisper`, `takeover`, `release`, `transfer`
 or `end`, with the `supervise` seat or a key that opens `supervise` and `calls` (or `fleet`) as the bearer, and answers `202`; each lands in the log as
-its own `supervisor.*` entry. A call with no room is steered the same way, less `transfer`.
+its own `supervisor.*` entry. A call with no room is steered the same way, less `transfer`. An open WhatsApp, SMS, Messenger or
+Instagram conversation that no gateway runs at the moment (between two of the contact's messages, or after a deploy) is taken
+up from its log by the gateway the verb reaches, as the contact's next message would be, and the verb goes to it; `404` is a
+conversation over or no call at all.
 `POST /v1/calls/{call}/stages` (`pipeline`; `app` with `{agent}`, for a call passed to a teammate) has one live call take the model and the voice its agent's
 settings name now ([pipeline-api.md](pipeline-api.md)); a call nobody asks for keeps what it opened on.
 Where a ring lands, a developer's own phone and the agent's line: `PUT`·`DELETE /v1/line/from`

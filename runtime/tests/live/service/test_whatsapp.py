@@ -19,7 +19,7 @@ from runtime.live.parts import LiveParts
 from runtime.live.peers import THREADS, ThreadKey
 from runtime.live.service import whatsapp, written
 from runtime.live.service.replies import ByMessenger, BySms, ByWhatsapp, Ears, FirstSaid
-from runtime.live.service.whatsapp import OpenThread
+from runtime.live.service.whatsapp import OpenThread, _contact_in  # pyright: ignore[reportPrivateUsage]
 from runtime.providers import service as providers
 from runtime.providers.service import transcription
 from runtime.telephony.repository import RouteRepository, RouteToWrite
@@ -28,6 +28,7 @@ from runtime.telephony.service.twilio import TwilioAccount
 from runtime.telephony.service.whatsapp_number import WhatsappNumber
 from runtime.whatsapp.service import messaging, webhook
 from runtime.whatsapp.service.webhook import Inbound, Receipt
+from runtime.wire.base import Entry
 from runtime.wire.events import MessageStatus
 from tests.conftest import Tenant, needs_the_database, until
 from tests.fakes.meta import Graph, a_body, a_text
@@ -305,3 +306,23 @@ async def test_a_message_on_messenger_or_instagram_is_seen_read_and_answered_fro
         (f"/v21.0/{page}/messages", "¡Hola! ¿En qué te ayudo?"),
     ]
     assert message.caller == f"{'messenger' if kind == 'page' else 'instagram'}:7001"
+
+
+def test_a_conversation_names_its_contact_as_their_message_would() -> None:
+    """Off `call.started`: ours and theirs by direction, Meta's id bare, no contact for a call that is no thread."""
+    read = _contact_in(_started("whatsapp", "inbound", frm="+34600000001", to="+5491100000000"))
+    assert read is not None and (read.number, read.wa_id, read.caller) == (
+        "+5491100000000",
+        "34600000001",
+        "+34600000001",
+    )
+    out = _contact_in(_started("whatsapp", "outbound", frm="+5491100000000", to="+34600000001"))
+    assert out is not None and (out.number, out.caller) == ("+5491100000000", "+34600000001")
+    page = _contact_in(_started("messenger", "inbound", frm="messenger:2933518", to="353487019177"))
+    assert page is not None and (page.wa_id, page.caller) == ("2933518", "messenger:2933518")
+    assert _contact_in(_started("web", "inbound", frm="web_c523", to="front-desk")) is None
+
+
+def _started(channel: str, direction: str, *, frm: str, to: str) -> Entry:
+    data = {"channel": channel, "direction": direction, "from": frm, "to": to, "caller": None, "started_at": 1.0}
+    return Entry(seq=1, ts=1.0, call="call_1", agent="front-desk", type="call.started", ephemeral=False, data=data)

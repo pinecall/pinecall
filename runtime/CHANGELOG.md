@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The desk steers an open conversation no gateway runs.** A supervisor's verb (`say`, `whisper`, `takeover`…) or a
+  message as the agent on a WhatsApp, SMS, Messenger or Instagram thread that went quiet, or outlived a deploy, answered
+  404 "no call … in this key's org and env". The gateway the verb reaches now takes the conversation up from its log, as
+  the contact's next message would, and sends the verb.
 - **A model whose vendor refuses a temperature is asked without the agent's.** A providers row's llm entry takes
   `takes_temperature: false`; an agent's declared temperature is left out of that model's requests, which sample at
   the model's own. Anthropic's `claude-sonnet-5-5` and `claude-haiku-5-5` answer 400 "`temperature` is deprecated"
