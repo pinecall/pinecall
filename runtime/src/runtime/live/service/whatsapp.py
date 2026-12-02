@@ -211,22 +211,26 @@ class Threads:
             entries = await calls.list_entries(session_, call)
         started = next((entry for entry in entries if entry.type == "call.started"), None)
         if kept is None or kept.sealed or kept.scope is None or started is None:
-            return False
+            return _not_served(call, "it is over, or its log holds no start")
         contact = _contact_in(started)
         if contact is None:
-            return False
+            return _not_served(call, "it is no written thread")
         registration = live.holders.find_ring_taker(kept.scope, kept.agent, contact.caller)
         if registration is None:
-            return False
+            return _not_served(call, f"no app holds {kept.agent} on this gateway")
         key = _thread_key(registration.scope, contact)
-        if key in self._open or live.owners.find_thread_holder(key) is not None:
-            return False
+        if key in self._open:
+            return _not_served(call, "its thread is open here")
+        if live.owners.find_thread_holder(key) is not None:
+            return _not_served(call, "another gateway holds its thread")
         async with live.sessions.begin() as session_:
             route = await telephony.find_route_at(session_, contact.channel, contact.number)
             reaches = None if route is None else await way_to(session_, live, route, contact)
             running = None if reaches is None else await written.resume_written(session_, live, registration, call)
-        if route is None or reaches is None or running is None:
-            return False
+        if route is None or reaches is None:
+            return _not_served(call, f"nothing routes or answers {contact.number} on {contact.channel.value}")
+        if running is None:
+            return _not_served(call, "its log could not be served again")
         thread = OpenThread(session=running, inbound=contact, reaches=reaches)
         thread.refuses = partial(refuses_messages, live, Scope(route.org, route.env), contact.caller)
         served = live.calls.find(call)
@@ -495,6 +499,11 @@ async def take_up(live: LiveParts, thread: OpenThread, heard: whatsapp.Inbound) 
     except (UpstreamError, httpx.HTTPError):
         logger.warning("%s: a message to %s was not marked read", heard.channel.value, heard.number, exc_info=True)
     return None if not text else await written.hear(live, running, text)
+
+
+def _not_served(call: str, why: str) -> bool:
+    logger.warning("desk: conversation %s not taken up for a supervisor's verb: %s", call, why)
+    return False
 
 
 # The contact of a written conversation, as their message would name them, read off its `call.started`:
