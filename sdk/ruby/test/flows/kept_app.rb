@@ -7,8 +7,8 @@ class KeptApp
   WAITS = { "sleep" => "sleeping", "wait" => "waiting", "call" => "calling" }.freeze
   APP = "brightside"
 
-  attr_reader :runs, :events, :heard, :asked
-  attr_accessor :refuses, :texted, :templated, :extracted, :staged, :down
+  attr_reader :runs, :events, :heard, :asked, :schedules
+  attr_accessor :refuses, :texted, :templated, :extracted, :staged, :down, :refuses_schedules, :away
 
   def initialize
     @runs = {}
@@ -24,6 +24,11 @@ class KeptApp
     @marks = {}
     @staged = 202
     @down = nil
+    # The set of schedules the app declared last; a refusal of the next set, when given.
+    @schedules = nil
+    @refuses_schedules = nil
+    # How many asks for work are answered 503 before the gateway is back.
+    @away = 0
     @server = TCPServer.new("127.0.0.1", 0)
     @thread = Thread.new { serve }
   end
@@ -82,6 +87,8 @@ class KeptApp
     path = uri.path.delete_prefix("/v1/apps/#{APP}")
     @asked << "#{method} #{path}"
     parts = path.split("/").reject(&:empty?)
+    return declared(body) if path == "/schedules"
+    return restarting if path == "/work" && @away.positive?
     return [200, { events: @events.reject { |one| @heard.include?(one[:id]) }, runs: @runs.values.select { |run| run[:status] == "ready" }.map { |run| deep(run) } }] if path == "/work"
     return [204, (@heard << parts[1].to_i) && nil] if parts[0] == "events"
     return started(body) if path == "/runs" && method == "POST"
@@ -100,6 +107,18 @@ class KeptApp
       step(run, body)
     end
     [200, run.merge(steps: [])]
+  end
+
+  def declared(body)
+    return [400, { detail: @refuses_schedules }] unless @refuses_schedules.nil?
+
+    @schedules = body
+    [200, { schedules: [] }]
+  end
+
+  def restarting
+    @away -= 1
+    [503, { detail: "the gateway is restarting" }]
   end
 
   def started(body)

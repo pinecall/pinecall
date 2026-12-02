@@ -101,7 +101,7 @@ already in the journal answers what it came to. What must happen once goes insid
 | `step.sleep("2h")` | the run sleeps: a number and `s`, `m`, `h` or `d` |
 | `step.sleep_until(at, before: "24h")` | until a `Time` or an ISO string, or that long before it |
 | `step.call(to, Agent, state:, metadata:, greeting:, instruction:, from:)` | the agent calls the number; a `Flow::Called` says how it ended, or why nothing rang |
-| `step.text(to, Agent, words, from:, subject:, metadata:, instruction:)` | the agent sends the contact one SMS first, or, to an address, the first email of a thread under `subject:` (its `words` left out, the agent writes it on `instruction:`); a `Flow::Texted` says the call it was said on, or why nothing was sent |
+| `step.text(to, Agent, words, from:, subject:, metadata:, instruction:, channel:)` | the agent sends the contact one SMS first, or, to an address, the first email of a thread under `subject:` (its `words` left out, the agent writes it on `instruction:`); a `Flow::Texted` says the call it was said on, or why nothing was sent. `channel: "whatsapp"` sends the words on WhatsApp, only within Meta's 24 hours since the contact last wrote: past them nothing is sent, and only a template reaches them; in the sandbox it is answered `simulated` and nothing leaves |
 | `step.template(to, Agent, name, language:, variables:, from:, text:, metadata:)` | the agent sends the contact one WhatsApp template, approved at Meta in `language:`, its body filled by `variables:` in order; `text:`, what it says once filled, opens the contact's conversation as its first turn, with `metadata:`; a `Flow::Templated` says `sent`, `simulated`, `message_id`, `from` and `call`, or `refused` and `message`. In the sandbox it is answered `simulated` and never sent |
 | `step.extract(text, schema, instructions:, model:)` | a model reads `text` into the JSON Schema of an object `schema` and the step answers with the hash: no agent is involved, no call is opened and nothing is listed among the calls; `model:` is `vendor/model` (unsaid, the platform's own); the request is one written turn of the org, on its own key or one the platform lends, and what it spent is listed in the org's usage under the app. Raises `Flow::ExtractRefused` (`refused`) when no key runs the model, the messages ran out, or it would not answer by the schema |
 | `step.seen(key, within: "30d")` | whether another run of the app passed here with this key already; the first to ask marks it, and a mark of a run that failed does not count |
@@ -113,6 +113,13 @@ already in the journal answers what it came to. What must happen once goes insid
 `step.template(…, tries: [3, "10m"])` tries again while what refused the send may pass (`transient` in its
 answer), sleeping between tries. What the block comes to is kept on the run as what came of it, when it is a
 sentence or a few facts.
+
+`APP.cron("*/15 * * * *", FollowUp)` starts a run of the flow on a schedule: five fields (minute hour day month
+weekday, of digits, `*`, commas, dashes and slashes), read in the app's `timezone:`, UTC without one. Each run's input
+is `{ at:, cron: }`, the tick as an ISO time in UTC and the expression. Only the latest tick missed runs, never a
+burst, and a tick waits while the run of the one before was never taken. The process declares the app's whole set
+of schedules when its flow loop starts, so a release that dropped a cron drops it; one flow on one cron twice is
+refused.
 
 ### Rules, a team, and a line that chooses
 

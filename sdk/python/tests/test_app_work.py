@@ -2,6 +2,7 @@
 
 from pinecall import _app_work
 from pinecall._app_work import AppDoor
+from pinecall.wire._names import JsonObject
 from tests.fakes.kept import KeptApp
 
 
@@ -38,3 +39,12 @@ async def test_a_call_is_told_to_take_another_agents_stages_and_the_status_is_sa
     kept.staged = 409
     assert await _app_work.staged_as(door, "CA_1", "billing") == 409
     assert kept.asked == ['POST /v1/calls/CA_1/stages {"agent":"billing"}']
+
+
+async def test_the_apps_schedules_are_declared_whole_with_their_timezone(
+    door: AppDoor, kept: KeptApp
+) -> None:
+    schedules: list[JsonObject] = [{"flow": "follow-up", "cron": "*/15 * * * *"}]
+    await _app_work.declare_schedules(door, "America/Argentina/Buenos_Aires", schedules)
+    assert kept.asked == ["PUT /schedules"]
+    assert kept.schedules == {"timezone": "America/Argentina/Buenos_Aires", "schedules": schedules}

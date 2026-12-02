@@ -10,7 +10,7 @@ from runtime.enums import Channel, Env
 from runtime.exceptions import UpstreamError
 from runtime.live.peers import ThreadKey
 from runtime.live.service import inboxes
-from runtime.live.service.whatsapp import _thread_key  # pyright: ignore[reportPrivateUsage]
+from runtime.live.service.thread_contacts import thread_key
 from runtime.telephony import service as telephony
 from runtime.telephony.repository import EmailInboxRepository, RouteRepository, RouteToWrite
 from runtime.telephony.service import accounts
@@ -146,7 +146,7 @@ def test_one_contacts_emails_on_two_subjects_are_two_threads() -> None:
     reply = Inbound(
         "help@acme.example", "x", "ana@example.org", None, "<a3@x>", "text", "c", channel=Channel.email, thread="<a1@x>"
     )
-    keys = {_thread_key(scope, message) for message in (first, other, reply)}
+    keys = {thread_key(scope, message) for message in (first, other, reply)}
     assert keys == {
         ThreadKey("org_1", Env.sandbox, "help@acme.example", "ana@example.org", Channel.email, "<a1@x>"),
         ThreadKey("org_1", Env.sandbox, "help@acme.example", "ana@example.org", Channel.email, "<b1@x>"),

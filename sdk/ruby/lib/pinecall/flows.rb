@@ -13,8 +13,9 @@ module Pinecall
     # What a call a flow placed came to; `refused` names why nothing rang.
     Called = Data.define(:answered, :reason, :call, :refused, :message)
 
-    # What a text a flow sent came to; `refused` names why nothing was sent.
-    Texted = Data.define(:sent, :call, :from, :refused, :message)
+    # What a text a flow sent came to; `refused` names why nothing was sent. `simulated`: the sandbox on WhatsApp,
+    # where it is answered and nothing leaves.
+    Texted = Data.define(:sent, :call, :from, :refused, :message, :simulated)
 
     # What a WhatsApp template a flow sent came to. `simulated`: the sandbox, where it is answered and
     # never sent; `refused` names why nothing was sent.
@@ -140,15 +141,16 @@ module Pinecall
 
       # Have an agent write to a contact first: one SMS to a number, from a number it answers SMS at, or
       # the first email of a thread to an address, under `subject`; an email's `words` may be left to
-      # the agent, which writes it on `instruction`.
-      def text(to, agent, words = nil, from: nil, subject: nil, metadata: nil, instruction: nil)
+      # the agent, which writes it on `instruction`. `channel: "whatsapp"` sends the words on WhatsApp, only
+      # within Meta's 24 hours since the contact last wrote: past them nothing is sent, and only a template reaches them.
+      def text(to, agent, words = nil, from: nil, subject: nil, metadata: nil, instruction: nil, channel: nil)
         slug = @slug_of.call(agent)
         raise DeclarationRefused, "#{@flow.name}: #{agent} is no agent this process serves" if slug.nil?
 
-        asked = { agent: slug, to:, text: words, from:, subject:, metadata:, instruction: }.compact
+        asked = { agent: slug, to:, text: words, from:, subject:, metadata:, instruction:, channel: }.compact
         said = waited("text", asked) || {}
         Texted.new(sent: said[:sent] == true, call: said[:call], from: said[:from], refused: said[:refused],
-                   message: said[:message])
+                   message: said[:message], simulated: said[:simulated] == true)
       end
 
       # Have an agent send a contact one WhatsApp template, in the `language` it was approved in at Meta,

@@ -5,7 +5,7 @@ import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import TypeVar, cast
+from typing import Literal, TypeVar, cast
 
 import httpx
 from pydantic import BaseModel
@@ -169,10 +169,13 @@ class Step:
         subject: str | None = None,
         metadata: JsonObject | None = None,
         instruction: str | None = None,
+        channel: Literal["sms", "whatsapp"] | None = None,
     ) -> Texted:
         """Have an agent, its class or its slug, write first: an SMS, or an email to an address.
 
         An email goes under `subject`, and its `words` may be left out: the agent writes it then.
+        `channel="whatsapp"` sends the words on WhatsApp, only within Meta's 24 hours since the
+        contact last wrote: past them nothing is sent, and only a template reaches them.
         """
         cls = _config.agent_named(agent) if isinstance(agent, str) else agent
         slug = None if cls is None else self._slug_of(cls)
@@ -180,7 +183,7 @@ class Step:
             named = agent if isinstance(agent, str) else agent.__name__
             raise DeclarationRefused(f"{self._of.name}: {named} is no agent this process serves")
         opening = {"text": words, "from": from_, "subject": subject, "metadata": metadata,
-                   "instruction": instruction}  # fmt: skip
+                   "instruction": instruction, "channel": channel}  # fmt: skip
         asked: JsonObject = {
             "agent": slug,
             "to": to,
@@ -190,6 +193,7 @@ class Step:
         known = {name: said.get(name) for name in ("call", "refused", "message")}
         return Texted(
             sent=bool(said.get("sent")),
+            simulated=said.get("simulated") is True,
             from_=cast("str | None", said.get("from")),
             **cast("dict[str, str | None]", known),
         )

@@ -7,8 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from runtime.accounts.service import keys
 from runtime.accounts.service.key_cache import KeyCache
 from runtime.accounts.service.keys import KeyDetails
+from runtime.actor import Scope
 from runtime.enums import Env
 from runtime.exceptions import NotFound
+from runtime.flows.repository import App as FlowsApp
+from runtime.flows.service import schedules
 from runtime.hosting.models import HostedApp
 from runtime.hosting.repository import HostedAppRepository
 from runtime.hosting.service.apps import (
@@ -117,18 +120,22 @@ async def test_a_release_gone_live_serves_the_app_until_the_next_one_does(
     assert (newer.release, newer.live_host, newer.live_release) == (2, wanted.host, 1)
 
 
-async def test_deleting_an_app_takes_its_releases_and_revokes_its_token(
+async def test_deleting_an_app_takes_its_releases_and_schedules_and_revokes_its_token(
     sessions: async_sessionmaker[AsyncSession], tenant: Tenant, key_cache: KeyCache
 ) -> None:
-    """Gone: no row, no release, and its token opens nothing."""
+    """Gone: no row, no release, no schedule, and its token opens nothing."""
     app = App(org=tenant.org, env=Env.production, name="support")
     await opened(sessions, key_cache, app, "")
     async with sessions() as session:
         token = await token_of(session, app)
     assert await key_cache.verify(token) is not None
+    flows_app = FlowsApp(Scope(tenant.org, Env.production), "support")
+    async with sessions.begin() as session:
+        await schedules.put_schedules(session, flows_app, None, [schedules.ScheduleAsked("follow-up", "0 9 * * *")])
     async with sessions.begin() as session:
         await delete_app(session, key_cache, LocalSignal(), app)
     async with sessions.begin() as session:
+        assert await schedules.list_schedules(session, flows_app) == []
         assert await list_standing(session, Env.production, tenant.org) == []
         with pytest.raises(NotFound):
             await list_releases(session, None, app)

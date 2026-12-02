@@ -41,13 +41,19 @@ export interface KeptRun {
   steps: JournalStep[];
 }
 
+/** A flow of the app and the cron its runs start on. */
+export interface Schedule {
+  flow: string;
+  cron: string;
+}
+
 /** What the app's process is owed now. */
 export interface Work {
   events: OwedEvent[];
   runs: KeptRun[];
 }
 
-async function asked<T>(door: AppDoor, method: "GET" | "POST", path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function asked<T>(door: AppDoor, method: "GET" | "POST" | "PUT", path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const answered = await fetch(`${door.url.replace(/\/+$/, "")}/v1/apps/${encodeURIComponent(door.app)}${path}`, {
     method,
     headers: { ...signed(door.apiKey, door.env), "content-type": "application/json" },
@@ -61,6 +67,9 @@ async function asked<T>(door: AppDoor, method: "GET" | "POST", path: string, bod
 
 /** What the app is owed, waited for up to `waitS` seconds: the gateway holds it for this process meanwhile. */
 export const takeWork = (door: AppDoor, waitS: number, signal?: AbortSignal): Promise<Work> => asked(door, "POST", "/work", { wait_s: waitS }, signal);
+
+/** Replace the app's whole set of schedules, read in `timezone` (UTC when null); an empty set drops them all. */
+export const declareSchedules = (door: AppDoor, timezone: string | null, schedules: Schedule[]): Promise<void> => asked(door, "PUT", "/schedules", { timezone, schedules });
 
 /** Send an event to the app: kept until its process hears it. */
 export const sendEvent = (door: AppDoor, name: string, data: Record<string, unknown>): Promise<{ id: number }> => asked(door, "POST", "/events", { name, data });

@@ -1,6 +1,7 @@
 /** The loop a voice app's process keeps with the gateway: the events it is owed are heard, and its flows' runs go on. */
 
-import { eventHeard, takeWork, type AppDoor } from "../client/app-work.js";
+import { declareSchedules, eventHeard, takeWork, type AppDoor } from "../client/app-work.js";
+import { PinecallError } from "../client/frames.js";
 import { stagedAs } from "../client/staged.js";
 import type { Entry } from "../wire/envelope.js";
 
@@ -82,13 +83,30 @@ export async function workedOnce(working: Working, waitS: number, signal?: Abort
   );
 }
 
-/** Keep taking work until stopped; returns what stops it. */
+/**
+ * Tell the gateway the app's whole set of schedules, an empty one too, so a release that dropped a cron
+ * drops it there. A refusal is said unless `quiet`; a gateway that did not answer is thrown, as an outage.
+ */
+export async function schedulesDeclared(working: Working, quiet = false): Promise<void> {
+  const { app, door, report } = working;
+  try {
+    await declareSchedules(door, app.timezone ?? null, app.schedules());
+  } catch (failed) {
+    if (!(failed instanceof PinecallError)) throw failed;
+    if (!quiet) report(`the schedules were not declared: ${failed.message}`);
+  }
+}
+
+/** Keep taking work until stopped; returns what stops it. The schedules are declared first, and again after every outage. */
 export function work(working: Working): () => void {
   const stopping = new AbortController();
   let said = false;
+  let declaring = true;
   void (async () => {
     while (!stopping.signal.aborted) {
       try {
+        if (declaring) await schedulesDeclared(working, said);
+        declaring = false;
         await workedOnce(working, WAITS_S, stopping.signal);
         said = false;
       } catch (failed) {
@@ -96,6 +114,7 @@ export function work(working: Working): () => void {
         // One line per outage.
         if (!said) working.report(`flows: ${failed instanceof Error ? failed.message : String(failed)}`);
         said = true;
+        declaring = true;
         await new Promise((resolve) => setTimeout(resolve, RESTS_MS).unref());
       }
     }

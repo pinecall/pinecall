@@ -1,4 +1,4 @@
-"""The flows tables: app_events an app is owed, flow_runs, flow_steps (each run's journal) and the keys runs mark."""
+"""The flows tables: app_events an app is owed, flow_runs, flow_steps (each run's journal), marks and schedules."""
 
 from datetime import datetime
 from typing import Any
@@ -103,3 +103,24 @@ class FlowStep(Model):
     # NULL while the step is not over; {"value": …} once it is: a step that came to nothing is not one still open.
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False, default=utc_now)
+
+
+# An app's process says its whole set of schedules when its flow loop starts; the box ticks them, so a
+# schedule fires with the app's process down and a release that drops one drops it. A tick before `set_at`
+# never fires: a schedule set at 14:05 for every hour first starts a run at 15:00.
+class FlowSchedule(Model):
+    """One cron of an app's flow: the zone it is read in, when the app set it, and the last tick that fired."""
+
+    __tablename__ = "flow_schedules"
+    __kept__ = Kept(not_exported=WORK)
+
+    org: Mapped[str] = mapped_column(ForeignKey("orgs.id", ondelete="CASCADE"), primary_key=True)
+    env: Mapped[Env] = mapped_column(StringEnum(Env), primary_key=True)
+    app: Mapped[str] = mapped_column(Text, primary_key=True)
+    flow: Mapped[str] = mapped_column(Text, primary_key=True)
+    cron: Mapped[str] = mapped_column(Text, primary_key=True)
+    # An IANA zone; NULL is UTC.
+    timezone: Mapped[str | None] = mapped_column(Text)
+    set_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False, default=utc_now)
+    # The last tick dealt with: its run started, or skipped while the one before still waited.
+    last_tick: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))

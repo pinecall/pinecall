@@ -23,6 +23,10 @@ export class KeptApp {
   staged = 202;
   /** When set, every write of a step fails with it. */
   down: string | undefined;
+  /** The set of schedules the app declared last, as the gateway was told it. */
+  schedules: unknown;
+  /** When set, a declared set of schedules is refused with it. */
+  refusesSchedules: string | undefined;
 
   readonly door = { url: "https://gateway.test", apiKey: "pk_test", app: "brightside" };
 
@@ -54,6 +58,11 @@ export class KeptApp {
     this.asked.push(`${init.method} ${path}`);
     const answer = (status: number, value: unknown): Response => new Response(value === undefined ? null : JSON.stringify(value), { status });
     const parts = path.split("/").filter(Boolean);
+    if (path === "/schedules") {
+      if (this.refusesSchedules !== undefined) return answer(400, { detail: this.refusesSchedules });
+      this.schedules = body;
+      return answer(200, { schedules: [] });
+    }
     if (path === "/work") {
       const owed = this.events.filter((event) => !this.heard.includes(event.id));
       return answer(200, { events: owed, runs: [...this.runs.values()].filter((run) => run.status === "ready").map((run) => structuredClone(run)) });

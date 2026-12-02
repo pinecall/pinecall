@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Agent } from "../../src/agent/agent.js";
 import { voiceApp } from "../../src/runtime/app.js";
-import { entryHeard, passHeard, workedOnce, type Working } from "../../src/runtime/flow-loop.js";
+import { entryHeard, passHeard, work, workedOnce, type Working } from "../../src/runtime/flow-loop.js";
 import { flow } from "../../src/runtime/flows.js";
 
 import { KeptApp } from "./kept/gateway.js";
@@ -24,7 +24,22 @@ beforeEach(() => {
   vi.stubGlobal("fetch", kept.fetch);
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+// The long poll held until the loop is stopped; the first `failing` asks for work find no gateway.
+const holding = (failing = 0) => async (url: string | URL, init: RequestInit = {}): Promise<Response> => {
+  if (!String(url).endsWith("/work")) return kept.fetch(url, init);
+  if (failing-- > 0) throw new TypeError("fetch failed");
+  kept.asked.push(`${init.method} /work`);
+  return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(new Error("stopped"))));
+};
+
+const settled = async (done: () => boolean): Promise<void> => {
+  for (let tried = 0; tried < 500 && !done(); tried++) await new Promise((next) => setImmediate(next));
+};
 
 describe("an entry of a call", () => {
   it("starts the flow app.on gave its name, once however often it is heard", async () => {
@@ -97,6 +112,49 @@ describe("the work an app is owed", () => {
 
     expect(kept.runs.get("run_9")!.status).toBe("ready");
     expect(said).toEqual(["run run_9 is of the flow gone, which this app does not have"]);
+  });
+});
+
+describe("the app's schedules", () => {
+  it("are declared whole, in the app's timezone, before any work is taken", async () => {
+    vi.stubGlobal("fetch", holding());
+    const follow = flow("follow-up", async () => {});
+    const app = voiceApp("brightside", { timezone: "America/Argentina/Buenos_Aires" }).line("+14155550134", FrontDesk).cron("*/15 * * * *", follow);
+
+    const stop = work(workingWith(app));
+    await settled(() => kept.asked.includes("POST /work"));
+    stop();
+
+    expect(kept.asked).toEqual(["PUT /schedules", "POST /work"]);
+    expect(kept.schedules).toEqual({ timezone: "America/Argentina/Buenos_Aires", schedules: [{ flow: "follow-up", cron: "*/15 * * * *" }] });
+  });
+
+  it("are declared empty by an app of flows and no cron, and a refusal is said while the work goes on", async () => {
+    vi.stubGlobal("fetch", holding());
+    kept.refusesSchedules = "the gateway keeps no schedules";
+    const app = voiceApp("brightside").line("+14155550134", FrontDesk).on("visit.booked", flow("remind-visit", async () => {}));
+
+    const stop = work(workingWith(app));
+    await settled(() => kept.asked.includes("POST /work"));
+    stop();
+
+    expect(kept.asked).toEqual(["PUT /schedules", "POST /work"]);
+    expect(said).toEqual(["the schedules were not declared: brightside/schedules: the gateway answered 400: the gateway keeps no schedules"]);
+  });
+
+  it("are declared again once the gateway answers after an outage", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    vi.stubGlobal("fetch", holding(1));
+    const app = voiceApp("brightside").line("+14155550134", FrontDesk).cron("0 9 * * 1-5", flow("follow-up", async () => {}));
+
+    const stop = work(workingWith(app));
+    await settled(() => said.length > 0);
+    await vi.advanceTimersByTimeAsync(5000);
+    await settled(() => kept.asked.includes("POST /work"));
+    stop();
+
+    expect(said).toEqual(["flows: fetch failed"]);
+    expect(kept.asked).toEqual(["PUT /schedules", "PUT /schedules", "POST /work"]);
   });
 });
 

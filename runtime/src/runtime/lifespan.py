@@ -162,6 +162,7 @@ async def lifespan(app: FastAPI, outside: Outside = THE_INTERNET) -> AsyncGenera
         loops.start(telephony_tasks.rebuild_sip.bind(Owed(), sessions, vault, handles.servers, sip_names))
         loops.start(alerts_tasks.post_alerts.bind(sessions, vault, handles.http))
         loops.start(flows_tasks.wake_runs.bind(sessions))
+        loops.start(flows_tasks.tick_schedules.bind(sessions))
         harness = await builders.build_harness(handles, live, signer, roster, stack)
         loops.start(evals_tasks.renew_leases.bind(harness.runner))
         loops.start(evals_tasks.take_up_comparisons.bind(partial(take_up_left, harness)))

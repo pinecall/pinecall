@@ -69,10 +69,11 @@ src/pinecall/
   screen.py                  `part(...)`, the screen a class draws, its scenes and `show_screen`
   _screened.py               a call's screen as the bridge keeps it: drawn, public, moved by the turns
   _handoff.py                a team: `takes`, the transfer tools, who answers a line that chooses
-  app.py                     `voice_app(...)`: lines, rules, silence, `on`, the page, what it adds to each agent
+  app.py                     `voice_app(...)`: lines, rules, silence, `on`, `cron`, the page, what it adds to each agent
+  _cron.py                   a flow on a cron as `app.cron` declares it: the expression's shape, once per flow
   flows.py                   `@flow(...)`: a function that outlives a call, its steps against the run's journal
   _app_work.py               the app's doors at the gateway: what it is owed, its runs and steps, a call's new stages
-  _flow_loop.py              the loop an app keeps: events to their handlers and flows, runs a stretch further
+  _flow_loop.py              the loop an app keeps: its schedules declared, events to their handlers and flows, runs a stretch further
   testing.py                 `Gateway`: a gateway that is not there, for ring 0, from a plain `def test_…`
   serve/                     `python -m pinecall.serve`: the entry the one CLI starts — `start`, `prompt` — and `hold`
     _loading.py              its flags, the class in a file (its folder a package) and the `test/personas.py` beside it, a state field by field

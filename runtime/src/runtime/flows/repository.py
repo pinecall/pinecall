@@ -1,16 +1,16 @@
-"""An app's owed events, its runs and each run's journal: the queries and the leases."""
+"""An app's owed events, its runs, each run's journal and its schedules: the queries and the leases."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Select, exists, or_, select, update
+from sqlalchemy import Select, delete, exists, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 
 from runtime.actor import Scope
 from runtime.calls.models import CallFact
 from runtime.enums import PARKED, RunStatus
-from runtime.flows.models import AppEvent, FlowMark, FlowRun, FlowStep
+from runtime.flows.models import AppEvent, FlowMark, FlowRun, FlowSchedule, FlowStep
 from runtime.kit.repository import Repository
 from runtime.kit.text import JsonObject
 
@@ -175,6 +175,19 @@ class RunRepository(Repository[FlowRun]):
         rows = (await self.session.execute(statement)).all()
         return [CalledRun(row[0], row[1] is not None, row[2]) for row in rows]
 
+    # A schedule's runs are told apart by their input, which names the cron: one flow may run on two.
+    async def find_waiting_tick(self, app: App, flow: str, cron: str, now: datetime) -> FlowRun | None:
+        """A run a cron of the flow started that is ready and that no process holds now, or None."""
+        statement = (
+            self._of(app)
+            .where(FlowRun.flow == flow, FlowRun.key.startswith("cron:"), FlowRun.input["cron"].astext == cron)
+            .where(FlowRun.status == RunStatus.ready)
+            .where((FlowRun.leased_until.is_(None)) | (FlowRun.leased_until < now))
+            .order_by(FlowRun.started_at)
+            .limit(1)
+        )
+        return await self.one_or_none(statement)
+
     async def count_parked(self, org: str) -> int:
         """How many of the org's runs wait for something."""
         return await self.count(self.statement().where(FlowRun.org == org, FlowRun.status.in_(PARKED)))
@@ -238,3 +251,65 @@ class MarkRepository(Repository[FlowMark]):
             FlowMark.org == app.scope.org, FlowMark.env == app.scope.env, FlowMark.app == app.name, FlowMark.key == key
         )
         return (await self.session.execute(held)).scalar_one()
+
+
+class ScheduleRepository(Repository[FlowSchedule]):
+    """The crons an app's flows run on."""
+
+    model = FlowSchedule
+
+    def _of(self, app: App) -> Select[FlowSchedule]:
+        scope = app.scope
+        return self.statement().where(
+            FlowSchedule.org == scope.org, FlowSchedule.env == scope.env, FlowSchedule.app == app.name
+        )
+
+    async def list_of(self, app: App) -> Sequence[FlowSchedule]:
+        """The app's schedules, by flow and cron."""
+        return await self.all(self._of(app).order_by(FlowSchedule.flow, FlowSchedule.cron))
+
+    # The set replaces the one before: a row it names again keeps when it was set and its last tick, and
+    # takes the zone given; a row it does not name goes.
+    async def put_set(self, app: App, timezone: str | None, pairs: Sequence[tuple[str, str]], at: datetime) -> None:
+        """Make the app's schedules these (flow, cron) pairs, read in this zone."""
+        scope = app.scope
+        gone = delete(FlowSchedule).where(
+            FlowSchedule.org == scope.org, FlowSchedule.env == scope.env, FlowSchedule.app == app.name
+        )
+        if pairs:
+            gone = gone.where(tuple_(FlowSchedule.flow, FlowSchedule.cron).not_in(list(pairs)))
+        await self.session.execute(gone)
+        if not pairs:
+            return
+        rows = [
+            {"org": scope.org, "env": scope.env, "app": app.name, "flow": flow, "cron": cron, "timezone": timezone}
+            | {"set_at": at}
+            for flow, cron in pairs
+        ]
+        made = insert(FlowSchedule).values(rows)
+        await self.session.execute(
+            made.on_conflict_do_update(
+                index_elements=[
+                    FlowSchedule.org,
+                    FlowSchedule.env,
+                    FlowSchedule.app,
+                    FlowSchedule.flow,
+                    FlowSchedule.cron,
+                ],
+                set_={"timezone": made.excluded.timezone},
+            )
+        )
+
+    async def delete_of_app(self, app: App) -> int:
+        """Delete every schedule of the app; how many went."""
+        scope = app.scope
+        statement = delete(FlowSchedule).where(
+            FlowSchedule.org == scope.org, FlowSchedule.env == scope.env, FlowSchedule.app == app.name
+        )
+        return await self.change(statement)
+
+    # Every row of every org, each held by the one gateway that ticks it: another passing at once skips it.
+    async def lease_all(self) -> Sequence[FlowSchedule]:
+        """Every schedule nobody else is ticking, their rows held until the transaction ends."""
+        statement = self.statement().order_by(FlowSchedule.org, FlowSchedule.app).with_for_update(skip_locked=True)
+        return await self.all(statement)

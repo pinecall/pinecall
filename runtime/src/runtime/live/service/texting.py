@@ -1,6 +1,6 @@
-"""The agent writes first: an SMS or an email to a contact, past the guards a dial passes, on its conversation."""
+"""The agent writes first: an SMS or an email past the guards a dial passes, or WhatsApp in Meta's 24 hours."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -11,14 +11,16 @@ from runtime.agents import service as agents
 from runtime.calls import service as calls
 from runtime.calls.context import new_call_id
 from runtime.compliance import service as compliance
-from runtime.enums import Channel
+from runtime.enums import Channel, Env
 from runtime.exceptions import Conflict, Forbidden, NotFound, ValidationError
 from runtime.kit.text import Json, parse_email
 from runtime.live.holders import NoApp
 from runtime.live.parts import LiveParts
 from runtime.live.service.desk import Supervising, send_verb
 from runtime.live.service.dialing import INSTRUCTION
-from runtime.live.service.whatsapp import FirstMessage, Threads
+from runtime.live.service.templating import E164
+from runtime.live.service.thread_contacts import FirstMessage
+from runtime.live.service.whatsapp import WINDOW_S, Threads
 from runtime.providers import service as providers
 from runtime.telephony import service as telephony
 from runtime.telephony.models import Route
@@ -27,7 +29,11 @@ from runtime.wire.commands import SayVerb
 from runtime.wire.parts import Supervisor
 
 # What each channel's refusals name it by, and what the agent answers at on it.
-_SAID = {Channel.sms: ("SMS", "number", "a number"), Channel.email: ("email", "address", "an address")}
+_SAID = {
+    Channel.sms: ("SMS", "number", "a number"),
+    Channel.email: ("email", "address", "an address"),
+    Channel.whatsapp: ("WhatsApp", "number", "a number"),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +42,7 @@ class Text:
 
     An email's alone: its subject, and its words, which the agent writes itself when none are given.
     `metadata` and `instruction` are a dial's: what the call.started carries, what the call is for.
+    `channel`: SMS or WhatsApp for a number; None is an email to an address and an SMS to a number.
     """
 
     to: str
@@ -45,6 +52,7 @@ class Text:
     subject: str | None = None
     metadata: Mapping[str, Json] = field(default_factory=dict[str, Json])
     instruction: str | None = None
+    channel: Channel | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,11 +70,16 @@ class Texting:
 
 @dataclass(frozen=True, slots=True)
 class Texted:
-    """A text said on its conversation: the call it is, the contact, and the number or address it left from."""
+    """A text said on its conversation: the call it is, the contact, and the number or address it left from.
 
-    call: str
+    `simulated`: a WhatsApp message the sandbox answered. Nothing was asked of Meta, no conversation was
+    opened (`call` is None), and `shown` is None when the agent answers WhatsApp at no number there.
+    """
+
+    call: str | None
     to: str
-    shown: str
+    shown: str | None
+    simulated: bool = False
 
 
 # Asked with a key, for one of its agents, as a dial is.
@@ -91,6 +104,8 @@ async def send_text(session: AsyncSession, live: LiveParts, threads: Threads, te
     """Send the contact one SMS or email as the agent, on the conversation going or a new one; the call said on."""
     scope, slug, text = texting.scope, texting.agent, texting.asked
     channel, to = _channel_of(text)
+    if channel is Channel.whatsapp:
+        return await _send_on_whatsapp(session, live, threads, texting, to)
     route = await _find_route_shown(session, scope, slug, channel, text.shown)
     if await compliance.refuses_messages(session, scope, to):
         raise Forbidden(f"{to} asked for no more messages: only their own START lifts it")
@@ -108,6 +123,41 @@ async def send_text(session: AsyncSession, live: LiveParts, threads: Threads, te
     call = await threads.open_to(registration, route, contact, first)
     if text.text is not None:
         await send_verb(live, Supervising(call, texting.by), SayVerb(text=text.text))
+    return Texted(call=call, to=to, shown=route.number or "")
+
+
+# WhatsApp lets a business write freely only within 24 hours of the contact's last message, so the words
+# go only to a contact who wrote to the agent there that recently. That is the contact's own conversation
+# going on, as a text on a conversation still open is: the cold guards of a dial (the hours, the pace, the
+# consent) are not asked, as they are not of a reply. The sandbox asks nothing of Meta, as for a template
+# (`templating.send_template`): it answers as production would, marked `simulated`, and opens nothing,
+# Meta's window included, which is Meta's to hold.
+async def _send_on_whatsapp(
+    session: AsyncSession, live: LiveParts, threads: Threads, texting: Texting, to: str
+) -> Texted:
+    scope, slug, text = texting.scope, texting.agent, texting.asked
+    if await compliance.refuses_messages(session, scope, to):
+        raise Forbidden(f"{to} asked for no more messages: only their own START lifts it")
+    routes = await telephony.list_routes(session, scope.org, scope.env, agent=slug, channel=Channel.whatsapp)
+    simulated = scope.env is Env.sandbox
+    if not routes and simulated:
+        return Texted(call=None, to=to, shown=None, simulated=True)
+    route = _pick_route(routes, scope, slug, Channel.whatsapp, text.shown)
+    if simulated:
+        return Texted(call=None, to=to, shown=route.number, simulated=True)
+    registration = live.holders.find_ring_taker(scope, slug, to)
+    if registration is None:
+        raise Conflict(f"{NoApp(slug)}: what they answer would reach no app")
+    last = await calls.find_last_heard(session, registration.scope, slug, to, Channel.whatsapp)
+    if last is None:
+        raise Conflict(f"{to} never wrote to agent {slug} on WhatsApp: WhatsApp lets only a template reach them")
+    if texting.at.timestamp() - last >= WINDOW_S:
+        raise Conflict(f"{to} last wrote more than 24 hours ago: WhatsApp lets only a template reach them now")
+    contact = _contact_of(route, to, Channel.whatsapp, None)
+    going = await threads.find_going(registration.scope, slug, contact)
+    metadata = {**text.metadata, **({INSTRUCTION: text.instruction} if text.instruction else {})}
+    call = await threads.open_to(registration, route, contact, FirstMessage(going or new_call_id(), metadata))
+    await send_verb(live, Supervising(call, texting.by), SayVerb(text=text.text or ""))
     return Texted(call=call, to=to, shown=route.number or "")
 
 
@@ -142,9 +192,19 @@ async def _guard(session: AsyncSession, live: LiveParts, texting: Texting, reach
 
 
 # A number and an address are told apart by the `@`. An address is lowercased, as the inbox reads
-# its sender, and its thread needs a subject; words are what an SMS is, and the agent's own opening
-# is an email's alone.
+# its sender, and its thread needs a subject; words are what an SMS and a WhatsApp message are, and the
+# agent's own opening is an email's alone. A channel named is SMS or WhatsApp, each to a number.
 def _channel_of(text: Text) -> tuple[Channel, str]:
+    match text.channel:
+        case None:
+            pass
+        case Channel.sms | Channel.whatsapp as named:
+            if "@" in text.to:
+                raise ValidationError(f"{text.to} is an address, and {_SAID[named][0]} goes to a number")
+            if named is Channel.whatsapp:
+                return Channel.whatsapp, _whatsapp_to(text)
+        case other:
+            raise ValidationError(f"a text goes by SMS or WhatsApp to a number, or by email to an address, not {other}")
     if "@" in text.to:
         if not (text.subject or "").strip():
             raise ValidationError("an email needs a `subject`: it is the thread's, and every reply's after it")
@@ -156,12 +216,26 @@ def _channel_of(text: Text) -> tuple[Channel, str]:
     return Channel.sms, text.to
 
 
+def _whatsapp_to(text: Text) -> str:
+    if text.subject is not None:
+        raise ValidationError(f"{text.to} is written to on WhatsApp, which has no `subject`: only an email has one")
+    if text.text is None:
+        raise ValidationError("a WhatsApp message needs its `text`: only an email's first words are the agent's own")
+    if E164.fullmatch(text.to) is None:
+        raise ValidationError(f"{text.to} is not a number WhatsApp reaches: +, the country's code, the number")
+    return text.to
+
+
 # The number or address named, when the agent answers on the channel there; else the first it does.
 async def _find_route_shown(
     session: AsyncSession, scope: Scope, slug: str, channel: Channel, shown: str | None
 ) -> Route:
-    said, at, one_of = _SAID[channel]
     routes = await telephony.list_routes(session, scope.org, scope.env, agent=slug, channel=channel)
+    return _pick_route(routes, scope, slug, channel, shown)
+
+
+def _pick_route(routes: Sequence[Route], scope: Scope, slug: str, channel: Channel, shown: str | None) -> Route:
+    said, at, one_of = _SAID[channel]
     if not routes:
         raise NotFound(
             f"agent {slug} answers {said} at no {at} in the {scope.env}: "
@@ -185,11 +259,13 @@ async def _zone_of(session: AsyncSession, scope: Scope, slug: str) -> str | None
 
 # The contact as a message of theirs would name them: what keys their thread and says who is written
 # to. An email's thread is a new one, named by the `Message-ID` its first email goes out under.
+# On WhatsApp the account the route names is Meta's id of our number, which a message of theirs carries and
+# the number's token is found by.
 def _contact_of(route: Route, to: str, channel: Channel, subject: str | None) -> whatsapp.Inbound:
     first = telephony.new_message_id(route.number or "") if channel.is_by_email else ""
     return whatsapp.Inbound(
         number=route.number or "",
-        phone_number_id="",
+        phone_number_id=(route.account or "") if channel is Channel.whatsapp else "",
         wa_id=to.lstrip("+"),
         name=None,
         message_id=first,

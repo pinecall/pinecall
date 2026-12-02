@@ -66,16 +66,29 @@ module Pinecall
       (owed[:runs] || []).map { |run| Thread.new { stretched(run) } }.each(&:join)
     end
 
-    # Keep taking work until `stop`; a gateway away is one line per outage.
+    # Tell the gateway the app's whole set of schedules, an empty one too, so a release that dropped a cron drops
+    # it there. A refusal is said unless `quiet`; a gateway that did not answer is raised, as an outage.
+    def schedules_declared(quiet: false)
+      Client::AppWork.declare_schedules(@door, @app.timezone, @app.schedules)
+    rescue Refused => e
+      @report.call("the schedules were not declared: #{e.message}") unless quiet
+    end
+
+    # Keep taking work until `stop`; a gateway away is one line per outage. The schedules are declared first, and
+    # again after every outage.
     def start
       @thread = Thread.new do
         said = false
+        declaring = true
         loop do
+          schedules_declared(quiet: said) if declaring
+          declaring = false
           worked_once
           said = false
         rescue *FAILED => e
           @report.call("flows: #{e.message}") unless said
           said = true
+          declaring = true
           sleep(RESTS_S)
         end
       end

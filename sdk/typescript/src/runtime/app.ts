@@ -4,6 +4,7 @@ import { Agent } from "../agent/agent.js";
 import { harnessOf, judges } from "../agent/harness.js";
 import { DeclarationRefused } from "../agent/tools.js";
 import type { AgentOptions } from "../client/agent.js";
+import type { Schedule } from "../client/app-work.js";
 import type { World } from "../client/signed.js";
 
 import { isFlow, type Flow } from "./flows.js";
@@ -87,6 +88,8 @@ const BRAND = Symbol.for("pinecall.voice-app");
 const A_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const A_NUMBER = /^\+[1-9]\d{6,14}$/;
 const SECONDS = /^(\d+)s$/;
+// The shape alone: the gateway parses the expression.
+const A_CRON_FIELD = /^[*\d,/-]+$/;
 
 const NOT_A_ZONE = "a voice app's timezone is an IANA zone, like America/Los_Angeles or Europe/Madrid";
 const NOT_A_NAME = "a voice app's name is lowercase letters, digits and dashes, like its project's folder";
@@ -96,6 +99,7 @@ const NOT_HEARD = "app.on takes the name of an entry and the function that hears
 const NOT_A_PAGE = "a page is the folder its build writes, inside the project: app.page(\"ui/dist\")";
 const NO_AGENT_FOR_A_PAGE = "a page's visitors reach an agent: write a line before the page, or name one with app.page(dir, { answers: FrontDesk })";
 const NOT_A_PAGE_ENV = "a page is served in both environments, or in one: app.page(dir, { only: \"sandbox\" }) or { only: \"production\" }";
+const NOT_SCHEDULED = "app.cron takes a cron and the flow it starts: app.cron(\"*/15 * * * *\", followUp)";
 const NOT_A_SILENCE = "silence is { after, say }: after in seconds (8, or \"8s\"), say the words to a caller who went quiet";
 
 /** A voice app. `line` and `silence` return the app, so they chain. */
@@ -110,6 +114,7 @@ export class VoiceApp {
   readonly #rules: string[] = [];
   readonly #hearing = new Map<string, Hearing[]>();
   readonly #starting = new Map<string, Flow[]>();
+  readonly #schedules: { flow: Flow; cron: string }[] = [];
 
   constructor(name: string, options: AppOptions = {}) {
     if (typeof name !== "string" || !A_NAME.test(name)) throw new DeclarationRefused(NOT_A_NAME);
@@ -166,8 +171,7 @@ export class VoiceApp {
   on(name: string, handler: Hearing | Flow): this {
     if (typeof name !== "string" || name.trim() === "") throw new DeclarationRefused(NOT_HEARD);
     if (isFlow(handler)) {
-      const other = this.flows().find((flow) => flow.name === handler.name && flow !== handler);
-      if (other !== undefined) throw new DeclarationRefused(`two flows of ${this.name} are named ${handler.name}: a run is kept by its flow's name`);
+      this.#namedOnce(handler);
       this.#starting.set(name, [...(this.#starting.get(name) ?? []), handler]);
       return this;
     }
@@ -189,9 +193,37 @@ export class VoiceApp {
     return this.on(MAIL_RECEIVED, mailFlow(name, only, read));
   }
 
+  /**
+   * Start a run of `flow` on a schedule: `app.cron("30 9 * * 1-5", followUp)`. Five fields (minute hour day
+   * month weekday) read in the app's timezone, UTC without one. Each run's input is `{ at, cron }`: the tick,
+   * an ISO time in UTC, and the expression. Only the latest tick missed runs, and a tick waits while the one before was never taken.
+   */
+  cron(expression: string, flow: Flow): this {
+    const cron = typeof expression === "string" ? expression.trim().split(/\s+/).join(" ") : "";
+    const fields = cron.split(" ");
+    if (fields.length !== 5 || !fields.every((field) => A_CRON_FIELD.test(field))) {
+      throw new DeclarationRefused(`"${String(expression)}" is no cron: five fields (minute hour day month weekday) of digits, *, commas, dashes and slashes, like "*/15 * * * *"`);
+    }
+    if (!isFlow(flow)) throw new DeclarationRefused(NOT_SCHEDULED);
+    this.#namedOnce(flow);
+    if (this.#schedules.some((one) => one.flow === flow && one.cron === cron)) throw new DeclarationRefused(`${flow.name} runs on "${cron}" already`);
+    this.#schedules.push({ flow, cron });
+    return this;
+  }
+
+  /** The app's schedules, as the gateway is told them. */
+  schedules(): Schedule[] {
+    return this.#schedules.map(({ flow, cron }) => ({ flow: flow.name, cron }));
+  }
+
   /** Every flow the app starts, once each. */
   flows(): Flow[] {
-    return [...new Set([...this.#starting.values()].flat())];
+    return [...new Set([...[...this.#starting.values()].flat(), ...this.#schedules.map((one) => one.flow)])];
+  }
+
+  #namedOnce(flow: Flow): void {
+    const other = this.flows().find((one) => one.name === flow.name && one !== flow);
+    if (other !== undefined) throw new DeclarationRefused(`two flows of ${this.name} are named ${flow.name}: a run is kept by its flow's name`);
   }
 
   /** The flows an entry of that name starts. */

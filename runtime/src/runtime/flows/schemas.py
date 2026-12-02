@@ -1,4 +1,4 @@
-"""The flows endpoints' bodies and answers: an event sent, the work an app is owed, a run and its steps."""
+"""The flows endpoints' bodies and answers: an event sent, the work an app is owed, a run, its steps, schedules."""
 
 import json
 from datetime import datetime
@@ -156,3 +156,35 @@ class ReceivedMailList(Row):
 
     address: str
     mail: list[ReceivedMail]
+
+
+class ScheduleItem(WireModel):
+    """One schedule asked for: the flow, and the cron of five fields it runs on."""
+
+    flow: str
+    cron: str
+
+
+# Every rule of a schedule (a flow's name, a cron that reads, a real zone, how many) is the service's, so
+# a refusal is a 400 with a sentence naming what is wrong, not pydantic's 422.
+class SchedulesRequest(WireModel):
+    """PUT /v1/apps/{app}/schedules: the app's whole set, which replaces the one before, and its zone."""
+
+    timezone: str | None = None
+    schedules: list[ScheduleItem] = Field(default_factory=list[ScheduleItem])
+
+
+class ScheduleRow(Row):
+    """One schedule: its flow, its cron and zone, the last tick dealt with, and the next to come."""
+
+    flow: str
+    cron: str
+    timezone: str | None = None
+    last_tick: datetime | None = None
+    next_tick: datetime
+
+
+class ScheduleList(Row):
+    """The app's schedules in its env, by flow and cron."""
+
+    schedules: list[ScheduleRow]

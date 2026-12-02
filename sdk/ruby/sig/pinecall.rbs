@@ -538,6 +538,8 @@ module Pinecall
     def line: (String, untyped, ?greeting: String?, ?team: Array[Class], ?fallback: Class?) -> VoiceApp
     def rule: (String) -> VoiceApp
     def on: (String | Symbol, ?Flow?) ?{ (untyped, Hash[Symbol, untyped]) -> void } -> VoiceApp
+    def cron: (String, Flow) -> VoiceApp
+    def schedules: () -> Array[{ flow: String, cron: String }]
     def page: (String, ?answers: Class?) -> VoiceApp
     def silence: (after: (Numeric | String), say: String, ?times: Integer?) -> VoiceApp
   end
@@ -560,13 +562,14 @@ module Pinecall
       attr_reader from: String?
       attr_reader refused: String?
       attr_reader message: String?
+      attr_reader simulated: bool
     end
 
     class Step
       def sleep: (String) -> nil
       def sleep_until: (Time | String, ?before: String?) -> nil
       def call: (String, Class, ?state: Hash[Symbol, untyped]?, ?metadata: Hash[Symbol, untyped]?, ?greeting: String?, ?instruction: String?, ?from: String?) -> Called
-      def text: (String, Class, ?String?, ?from: String?, ?subject: String?, ?metadata: Hash[Symbol, untyped]?, ?instruction: String?) -> Texted
+      def text: (String, Class, ?String?, ?from: String?, ?subject: String?, ?metadata: Hash[Symbol, untyped]?, ?instruction: String?, ?channel: ("sms" | "whatsapp")?) -> Texted
       def wait_for: (String, ?match: Hash[Symbol, untyped]?, ?within: String?) -> Hash[Symbol, untyped]?
       def run: [T] () { () -> T } -> T
       def emit: (String, ?Hash[Symbol, untyped]) -> nil

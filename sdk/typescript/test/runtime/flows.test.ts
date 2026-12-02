@@ -128,6 +128,24 @@ describe("a run", () => {
     expect(sent).toEqual([{ sent: true, call: "call_text", from: "+14155550134" }, { sent: false, refused: "Forbidden", message: "+14155550142 asked for no more messages" }]);
   });
 
+  it("sends a text on WhatsApp when asked, and reads the sandbox's answer and a closed window", async () => {
+    const sent: Texted[] = [];
+    kept.texted = { sent: true, simulated: true, call: "call_text", from: "+14155550134" };
+    const follow = flow("follow-up", async (contact, step) => {
+      sent.push(await step.text(String(contact["phone"]), Reminder, "Did you see the listing?", { channel: "whatsapp" }));
+      kept.texted = { sent: false, refused: "Conflict", message: "+14155550142 last wrote over 24 hours ago: only a template reaches them now" };
+      sent.push(await step.text(String(contact["phone"]), Reminder, "Still looking?", { channel: "whatsapp" }));
+    });
+
+    const run = await started(kept.door, follow, "contact-7", { phone: "+14155550142" });
+    expect(await advance(kept.door, follow, run, slugOf)).toEqual({ status: "done" });
+    expect(kept.runs.get(run.id)!.steps[0]!.asked).toEqual({ agent: "brightside-reminder", to: "+14155550142", text: "Did you see the listing?", channel: "whatsapp" });
+    expect(sent.map((one) => [one.sent, one.simulated, one.refused])).toEqual([
+      [true, true, undefined],
+      [false, undefined, "Conflict"],
+    ]);
+  });
+
   it("sends a WhatsApp template as the agent's slug, and reads the sandbox's answer and Meta's id", async () => {
     const sent: Templated[] = [];
     const remind = flow("remind-visit", async (visit, step) => {

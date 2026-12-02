@@ -301,7 +301,8 @@ reads, never words of the operator's, and the public projection drops both. An e
 
 The goldens, the replay and the judges, the simulated callers: [evals.md](evals.md).
 
-What an app does around its calls, the events it is owed and its flows' runs: [flows.md](flows.md).
+What an app does around its calls, the events it is owed, its flows' runs and the crons that start them:
+[flows.md](flows.md).
 
 ## 7. The org
 

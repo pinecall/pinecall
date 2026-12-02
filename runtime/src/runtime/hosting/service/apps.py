@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from runtime.accounts import service as accounts
 from runtime.enums import SERVER_SCOPES, AppKind, Env
 from runtime.exceptions import NotFound
+from runtime.flows import service as flows
 from runtime.hosting.repository import HostedAppRepository, StandingRow
 from runtime.hosting.service import hostnames, secrets
 from runtime.kit.commit import run_after_commit
@@ -153,12 +154,14 @@ async def start_app(session: AsyncSession, signal: Signal, app: App) -> None:
 
 
 async def delete_app(session: AsyncSession, cache: accounts.KeyCache, signal: Signal, app: App) -> None:
-    """Stop hosting the app: its releases go, and its token opens nothing from the next request."""
+    """Stop hosting the app: its releases and schedules go, and its token opens nothing from the next request."""
     repository = HostedAppRepository(session)
     found = await repository.find(app.org, app.env, app.name)
     if found is None:
         raise NotFound(f"the box hosts no app called {app.name} for this org in {app.env.value}")
     await repository.delete(found)
+    # Its schedules go with it: nothing of the app would take the runs they start.
+    await flows.delete_schedules(session, app.org, app.env, app.name)
     if found.key_fingerprint:
         await accounts.revoke_fingerprint(session, cache, found.key_fingerprint)
     tell_changed(session, signal, app)

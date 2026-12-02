@@ -284,3 +284,28 @@ async def test_a_note_step_leaves_a_note_for_the_contact_that_the_notes_door_rea
         headers=tenant.person,
     )
     assert refused.status_code == 400 and "a note step asks {to, key, data, for_s}" in refused.text
+
+
+@needs_the_services
+async def test_an_apps_schedules_are_put_whole_read_back_and_refused_with_a_sentence(
+    gateway: Gateway, tenant: Tenant
+) -> None:
+    """The set replaces the one before; a cron that does not read is a 400 naming it, and changes nothing."""
+    asked = {"timezone": "Europe/Madrid", "schedules": [{"flow": "remind-visit", "cron": "*/15 * * * *"}]}
+    put = await gateway.http.put(f"{APP}/schedules", json=asked, headers=tenant.person)
+    assert put.status_code == 200, put.text
+    [row] = put.json()["schedules"]
+    assert (row["flow"], row["cron"], row["timezone"], row["last_tick"]) == (
+        "remind-visit",
+        "*/15 * * * *",
+        "Europe/Madrid",
+        None,
+    )
+    assert row["next_tick"]
+    read = await gateway.http.get(f"{APP}/schedules", headers=tenant.person)
+    assert read.json()["schedules"] == [row]
+    wrong = {"schedules": [{"flow": "remind-visit", "cron": "*/15 * * *"}]}
+    refused = await gateway.http.put(f"{APP}/schedules", json=wrong, headers=tenant.person)
+    assert refused.status_code == 400 and "a cron has five fields" in refused.text
+    emptied = await gateway.http.put(f"{APP}/schedules", json={"schedules": []}, headers=tenant.person)
+    assert emptied.json() == {"schedules": []}

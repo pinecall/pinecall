@@ -5,6 +5,16 @@ All notable changes to `@pinecall/agents`, the package a tenant writes an agent 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version numbers and tags are the
 maintainer's call, so everything sits under Unreleased until one is cut.
 
+## Unreleased
+- **`app.cron("*/15 * * * *", flow)`: a flow on a schedule.** Five fields read in the app's `timezone` (UTC without
+  one); each run's input is `{ at, cron }`. The process declares the app's whole set when its flow loop starts and
+  again after an outage (`PUT /v1/apps/{app}/schedules`), so a release that dropped a cron drops it; an expression
+  that is not five fields of digits, `*`, `,`, `-` and `/`, or one flow on one cron twice, is refused where it is
+  written. Needs a gateway at this release.
+- **`step.text(to, Agent, words, { channel: "whatsapp" })` sends the words on WhatsApp**, only within Meta's 24 hours
+  since the contact last wrote: past them nothing is sent and the step answers `sent: false`. In the sandbox it is
+  answered `simulated: true` (`Texted.simulated`) and nothing leaves.
+
 ## 0.11.56 — a note left while a call runs reaches the agent's prompt at once (2026-11-30)
 - **A note left while the call runs reaches the prompt at once.** `contact.noted` draws the view again, as a claim does: until now the view was drawn on the person's next turn, too late for the model's answer to it.
 

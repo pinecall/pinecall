@@ -1,7 +1,7 @@
 """A flow's steps as an app's process sends them: the step as it arrives, and what each kind asks, read."""
 
 import json
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, AwareDatetime, BeforeValidator, ConfigDict, Field, field_validator
 
@@ -17,8 +17,8 @@ A_WAIT_ASKS = "a wait step asks {event, match?, until?}: the event's name, what 
 A_CALL_ASKS = "a call step asks {agent, to}: the agent that calls, and the number in +E.164"
 AN_EMIT_ASKS = "an emit step asks {name, data?}: the event's name, and what it carries"
 A_TEXT_ASKS = (
-    "a text step asks {agent, to, text?, subject?}: the agent that writes, the number in +E.164 or an address, "
-    "and the words (an email's, under its subject, may be left to the agent)"
+    "a text step asks {agent, to, text?, subject?, channel?}: the agent that writes, the number in +E.164 or an "
+    "address, the words (an email's, under its subject, may be left to the agent), and sms or whatsapp for a number"
 )
 A_TEMPLATE_ASKS = (
     "a template step asks {agent, to, template, language, variables?}: the agent that writes, the number in "
@@ -104,11 +104,13 @@ class CallStep(_Asked):
 
 
 class TextStep(_Asked):
-    """`text` asks `{agent, to, text?, from?, subject?, metadata?, instruction?}` as the text endpoint does."""
+    """`text` asks `{agent, to, text?, from?, subject?, metadata?, instruction?, channel?}`, as a text is asked."""
 
     agent: str
-    # A number is sent one SMS; an address the first email of a thread, under `subject`.
+    # A number is sent one SMS, or a WhatsApp message with `channel` whatsapp; an address the first email
+    # of a thread, under `subject`.
     to: str
+    channel: Literal["sms", "whatsapp"] | None = None
     text: str | None = Field(default=None, min_length=1, max_length=1600)
     from_: Words = Field(default=None, alias="from")
     subject: Words = None

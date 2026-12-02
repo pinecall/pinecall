@@ -50,4 +50,45 @@ class FlowLoopTest < Minitest::Test
 
     assert_equal ["CA_1 keeps the voice it had after its pass to billing: 500"], @reported
   end
+
+  # Run the loop until the gateway was asked `asks` things, then stop it.
+  def worked_until(working, asks)
+    working.start
+    500.times do
+      break if @kept.asked.length >= asks
+
+      sleep(0.01)
+    end
+    working.stop
+  end
+
+  def test_the_schedules_are_declared_whole_in_the_apps_zone_before_any_work
+    follow = Pinecall.flow("follow-up") { |_tick, step| step.sleep("1h") }
+    app = Pinecall.voice_app("brightside", timezone: "America/Argentina/Buenos_Aires").cron("*/15 * * * *", follow)
+    worked_until(Pinecall::FlowLoop.new(app, @kept.door, slug_of: ->(_) {}, report: ->(line) { @reported << line }), 2)
+
+    assert_equal ["PUT /schedules", "POST /work"], @kept.asked.first(2)
+    assert_equal({ timezone: "America/Argentina/Buenos_Aires", schedules: [{ flow: "follow-up", cron: "*/15 * * * *" }] }, @kept.schedules)
+    assert_empty @reported
+  end
+
+  def test_an_app_of_no_cron_declares_none_and_a_refusal_is_said_as_the_work_goes_on
+    @kept.refuses_schedules = "the gateway keeps no schedules"
+    worked_until(@loop, 2)
+
+    assert_equal ["PUT /schedules", "POST /work"], @kept.asked.first(2)
+    assert_equal ["the schedules were not declared: 400: the gateway keeps no schedules"], @reported
+  end
+
+  def test_the_schedules_are_declared_again_once_the_gateway_is_back
+    @kept.away = 1
+    # The rest after an outage, not waited for.
+    @loop.define_singleton_method(:sleep) { |_| nil }
+    worked_until(@loop, 4)
+
+    assert_equal ["PUT /schedules", "POST /work", "PUT /schedules", "POST /work"], @kept.asked.first(4)
+    assert_equal({ timezone: nil, schedules: [] }, @kept.schedules)
+    assert_equal 1, @reported.length
+    assert_match(/\Aflows: 503/, @reported.first)
+  end
 end

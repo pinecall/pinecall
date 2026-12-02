@@ -157,6 +157,13 @@ kind `template`). A hosted app that is in no flow asks the door itself, with the
 `PINECALL_KEY` it is started with. No row is kept of a template sent with no `text`: the answer is
 the record, and an app writes it on its call's log.
 
+**Inside the 24 hours, a flow writes plain words.** A flow's step `text` with `channel: "whatsapp"`
+([flows.md](flows.md), kind `text`) sends the contact one message, no template, while their last message
+to the agent on WhatsApp is under 24 hours old, read from their conversations; past that it is refused
+`Conflict`, and a template is the way. It is their own conversation going on, so it asks no cold guard of
+a dial, goes on their open conversation or opens one with the words as its first turn, and in the sandbox
+is answered `simulated` with nothing sent.
+
 ## Nobody holding the agent
 
 A message whose agent no app holds waits on the agent's own log (`message.waiting`). The moment an

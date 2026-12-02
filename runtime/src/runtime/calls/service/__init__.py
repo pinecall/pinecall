@@ -17,6 +17,7 @@ from runtime.calls.service.erasing import (
 from runtime.calls.service.exporting import export_calls
 from runtime.calls.service.inbox import (
     delete_reads,
+    find_last_heard,
     find_newest_call_with,
     has_reached,
     list_calls_at,
@@ -89,6 +90,7 @@ __all__ = [
     "export_calls",
     "facts_of_calls",
     "find_head",
+    "find_last_heard",
     "find_newest_call_of",
     "find_newest_call_with",
     "find_tool_entry",

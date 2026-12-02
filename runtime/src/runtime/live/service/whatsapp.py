@@ -3,21 +3,19 @@
 import asyncio
 import dataclasses
 import logging
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from functools import partial
 
 import httpx
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from runtime.actor import Scope
 from runtime.agents.declaration import STOP_MESSAGES
 from runtime.calls import service as calls
-from runtime.calls.context import CallContext, Contact, Route, new_call_id
-from runtime.enums import Channel, Direction
+from runtime.calls.context import CallContext, Route, new_call_id
+from runtime.enums import Direction
 from runtime.exceptions import PinecallError, QuotaExceeded, UpstreamError
 from runtime.kit.loops import survive
-from runtime.kit.text import Json
 from runtime.kit.time import today_in
 from runtime.live.holders import Registration
 from runtime.live.parts import LiveParts
@@ -27,6 +25,7 @@ from runtime.live.service.handed import hand, hand_receipt, message_of, receipt_
 from runtime.live.service.opt_outs import Stop, refuses_messages, take_off, take_word
 from runtime.live.service.replies import FirstSaid, Reaches, name_contact, way_to
 from runtime.live.service.resuming import OVER, find_earlier
+from runtime.live.service.thread_contacts import FirstMessage, contact_in, contact_of, find_route, thread_key
 from runtime.live.service.waiting import Waiting, keep_waiting, list_waiting, mark_taken
 from runtime.scoping import box_task
 from runtime.session import service as session
@@ -103,20 +102,6 @@ class OpenThread:
             self.session.call.writing.write("error", error)
 
 
-# The agent writes first (`texting`): the call it opens, what its call.started carries beside the
-# thread's own (an email's thread and subject win), and whether the model words its opening.
-@dataclass(frozen=True, slots=True)
-class FirstMessage:
-    """A conversation the agent opens: its call, its metadata, and whether it words its opening itself."""
-
-    call: str
-    metadata: Mapping[str, Json] = field(default_factory=dict[str, Json])
-    opens_itself: bool = False
-    # The words the contact already reads (a WhatsApp template carried them): the turn that says them
-    # is on the call and sent by nobody.
-    said: str | None = None
-
-
 # What `whatsapp`'s webhook is handed (`whatsapp.service.Threads`): the contacts' conversations.
 class Threads:
     """The open WhatsApp threads of this process, keyed by org, env, number and contact."""
@@ -157,7 +142,7 @@ class Threads:
     async def receive(self, inbound: whatsapp.Inbound) -> bool:
         """Read the message once, onto its contact's conversation; False while another reads it."""
         async with self._live.sessions.begin() as session_:
-            route = await _find_route(session_, inbound)
+            route = await find_route(session_, inbound)
         if route is None:
             return True
         if not inbound.may_reach(route.org, route.account):
@@ -178,7 +163,7 @@ class Threads:
     # guards are asked, so their ledger names it; a new one is opened as `first`, the call they named.
     async def find_going(self, scope: Scope, agent: str, contact: whatsapp.Inbound) -> str | None:
         """The call of the contact's conversation that has idle time left, wherever it is held; None when none has."""
-        here = self._open.get(_thread_key(scope, contact))
+        here = self._open.get(thread_key(scope, contact))
         if here is not None:
             return here.session.call.context.call
         async with self._live.sessions.begin() as session_:
@@ -189,7 +174,7 @@ class Threads:
         self, registration: Registration, route: RouteRow, contact: whatsapp.Inbound, first: FirstMessage
     ) -> str:
         """The call the agent writes on: the conversation going, here or on another gateway, or a new one, `first`."""
-        key = _thread_key(registration.scope, contact)
+        key = thread_key(registration.scope, contact)
         here = self._open.get(key)
         if here is not None:
             return here.session.call.context.call
@@ -212,13 +197,13 @@ class Threads:
         started = next((entry for entry in entries if entry.type == "call.started"), None)
         if kept is None or kept.sealed or kept.scope is None or started is None:
             return _not_served(call, "it is over, or its log holds no start")
-        contact = _contact_in(started)
+        contact = contact_in(started)
         if contact is None:
             return _not_served(call, "it is no written thread")
         registration = live.holders.find_ring_taker(kept.scope, kept.agent, contact.caller)
         if registration is None:
             return _not_served(call, f"no app holds {kept.agent} on this gateway")
-        key = _thread_key(registration.scope, contact)
+        key = thread_key(registration.scope, contact)
         if key in self._open:
             return _not_served(call, "its thread is open here")
         if live.owners.find_thread_holder(key) is not None:
@@ -251,7 +236,7 @@ class Threads:
     async def _read(self, route: RouteRow, inbound: whatsapp.Inbound, *, handed: bool = False) -> None:
         scope = Scope(route.org, route.env)
         taker = self._live.holders.find_ring_taker(scope, route.agent, inbound.caller)
-        key = _thread_key(taker.scope if taker else scope, inbound)
+        key = thread_key(taker.scope if taker else scope, inbound)
         open_here = self._open.get(key)
         holder = None if open_here is not None or handed else self._live.owners.find_thread_holder(key)
         if holder is not None and await THREADS.reach(self._live.signal, hand(inbound), gateway=holder):
@@ -274,7 +259,7 @@ class Threads:
             return
         scope = Scope(route.org, route.env)
         registration = self._live.holders.find_ring_taker(scope, route.agent, receipt.caller)
-        key = _thread_key(registration.scope if registration else scope, receipt)
+        key = thread_key(registration.scope if registration else scope, receipt)
         thread = self._open.get(key)
         if thread is not None:
             said = MessageStatus(
@@ -314,7 +299,7 @@ class Threads:
         """Put the message on its contact's conversation; False when it waits for somebody to hold the agent."""
         scope = Scope(route.org, route.env)
         registration = self._live.holders.find_ring_taker(scope, route.agent, inbound.caller)
-        key = _thread_key(registration.scope if registration else scope, inbound)
+        key = thread_key(registration.scope if registration else scope, inbound)
         thread = self._open.get(key)
         holder = self._live.owners.find_thread_holder(key)
         if (
@@ -367,10 +352,10 @@ class Threads:
                 continue
             # Claimed and read when it was kept: it is heard, not received again.
             async with self._live.sessions.begin() as session_:
-                route = await _find_route(session_, waiting.inbound)
+                route = await find_route(session_, waiting.inbound)
             if route is not None and not await self._hear(route, waiting.inbound, waiting):
                 continue
-            opened = self._open.get(_thread_key(registration.scope, waiting.inbound))
+            opened = self._open.get(thread_key(registration.scope, waiting.inbound))
             await mark_taken(self._live.logs, waiting, None if opened is None else opened.session.call.context.call)
 
     # The token and the call are read and written in a transaction of this conversation's own, over
@@ -418,7 +403,7 @@ class Threads:
             served.log.tap(thread.reply)
         if taken is None:
             await running.start()
-        key = _thread_key(registration.scope, inbound)
+        key = thread_key(registration.scope, inbound)
         self._open[key] = thread
         live.owners.hold_thread(key, here=True)
         thread.serving = asyncio.create_task(self._serve(key, thread))
@@ -431,7 +416,7 @@ class Threads:
             return
         inbound = message_of(handed)
         async with self._live.sessions.begin() as session_:
-            route = await _find_route(session_, inbound)
+            route = await find_route(session_, inbound)
         if route is not None:
             await self._read(route, inbound, handed=True)
 
@@ -452,7 +437,7 @@ class Threads:
             caller=inbound.caller,
             route=answering,
             today=today_in(self._live.settings.timezone),
-            contact=_contact_of(inbound),
+            contact=contact_of(inbound),
             metadata=thread,
             holder=registration.scope.holder or None,
             continues=earlier,
@@ -508,62 +493,3 @@ async def take_up(live: LiveParts, thread: OpenThread, heard: whatsapp.Inbound) 
 def _not_served(call: str, why: str) -> bool:
     logger.warning("desk: conversation %s not taken up for a supervisor's verb: %s", call, why)
     return False
-
-
-# The contact of a written conversation, as their message would name them, read off its `call.started`:
-# our number or Page, their number or Meta's id of them, the channel. None for a call that is no thread.
-def _contact_in(started: Entry) -> whatsapp.Inbound | None:
-    data = started.data
-    try:
-        channel = Channel(str(data.get("channel")))
-    except ValueError:
-        return None
-    if not channel.is_a_thread:
-        return None
-    outbound = data.get("direction") == Direction.outbound.value
-    ours, theirs = (data.get("from"), data.get("to")) if outbound else (data.get("to"), data.get("from"))
-    if not isinstance(ours, str) or not isinstance(theirs, str):
-        return None
-    if channel.is_by_meta_id:
-        wa_id = theirs.removeprefix(f"{channel.value}:")
-    else:
-        wa_id = theirs if channel.is_by_email else theirs.lstrip("+")
-    return whatsapp.Inbound(
-        number=ours, phone_number_id="", wa_id=wa_id, name=None, message_id="", kind="text", text=None, channel=channel
-    )
-
-
-def _thread_key(scope: Scope, inbound: whatsapp.Inbound | whatsapp.Receipt) -> ThreadKey:
-    return ThreadKey(scope.org, scope.env, inbound.number, inbound.wa_id, inbound.channel, inbound.thread)
-
-
-# Text, the words of a button or a list row, and a voice note are read; an image, a sticker, a
-# location carry nothing the model is given.
-async def _find_route(session_: AsyncSession, inbound: whatsapp.Inbound) -> RouteRow | None:
-    if not inbound.text and inbound.media_id is None:
-        logger.warning(
-            "whatsapp: a %s to %s was dropped: only words and voice notes are read",
-            inbound.kind or "message",
-            inbound.number,
-        )
-        return None
-    route = await telephony.find_route_at(session_, inbound.channel, inbound.number)
-    if route is None:
-        logger.warning(
-            "%s: nobody answers %s: `pinecall numbers import %s --channel %s` routes it",
-            inbound.channel.value,
-            inbound.number,
-            inbound.number,
-            inbound.channel.value,
-        )
-    return route
-
-
-# Who wrote, as the call names them: their email address, Meta's id of them on the account written
-# to, or their phone number.
-def _contact_of(inbound: whatsapp.Inbound) -> Contact:
-    if inbound.channel.is_by_email:
-        return Contact(email=inbound.caller, name=inbound.name)
-    if inbound.channel.is_by_meta_id:
-        return Contact(external_id=inbound.caller, name=inbound.name)
-    return Contact(phone=inbound.caller, name=inbound.name)

@@ -157,6 +157,30 @@ class InboxRepository(Repository[ThreadRead]):
         )
         return [str(log) for log in (await self.session.execute(statement)).scalars()]
 
+    # A call's facts keep when the contact wrote each line (`heard_at`, in order): the newest calls on the
+    # channel are read, since the newest may be one the agent opened that holds no line of theirs.
+    async def find_last_heard(
+        self, scope: Scope, agent: str, contact: str, channel: Channel, *, among: int
+    ) -> float | None:
+        """When the contact last wrote to the agent on the channel, in their newest calls there; None if never."""
+        statement = (
+            select(CallFact.heard_at)
+            .join(CallLogHead, CallLogHead.log == CallFact.call)
+            .where(
+                CallLogHead.org == scope.org,
+                CallLogHead.env == scope.env,
+                CallLogHead.holder == scope.holder,
+                CallLogHead.agent == agent,
+                CallLogHead.call.is_not(None),
+                CallFact.contact == contact,
+                CallFact.channel == channel.value,
+            )
+            .order_by(CallLogHead.started_at.desc().nulls_last(), CallLogHead.log.desc())
+            .limit(among)
+        )
+        heard = [max(times) for times in (await self.session.execute(statement)).scalars() if times]
+        return max(heard, default=None)
+
     # Any agent of the scope: what an app left for a contact is the contact's, whichever agent they are with.
     async def list_open_with(self, scope: Scope, contacts: Collection[str], since: float) -> list[str]:
         """The calls not sealed with any of these contacts in the scope, opened since that time."""

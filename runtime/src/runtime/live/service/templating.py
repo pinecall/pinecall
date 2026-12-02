@@ -17,7 +17,8 @@ from runtime.kit.text import Json
 from runtime.live.holders import NoApp
 from runtime.live.parts import LiveParts
 from runtime.live.service.desk import Supervising, send_verb
-from runtime.live.service.whatsapp import FirstMessage, Threads
+from runtime.live.service.thread_contacts import FirstMessage
+from runtime.live.service.whatsapp import Threads
 from runtime.telephony import service as telephony
 from runtime.telephony.models import Route
 from runtime.whatsapp import service as whatsapp

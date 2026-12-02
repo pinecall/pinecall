@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from runtime.actor import Scope
 from runtime.calls import service as calls
-from runtime.enums import RunStatus
+from runtime.enums import Channel, RunStatus
 from runtime.exceptions import (
     Conflict,
     PinecallError,
@@ -188,10 +188,12 @@ async def _call(
     return None
 
 
-# A text (an SMS, or an email's first) is over as it is written, and what refused it is the step's
-# answer as a refused dial is. The words are said on the conversation before this transaction commits:
-# a step whose request died in that moment is sent again by the flow's next stretch, and the contact
-# reads the words twice.
+# A text (an SMS, a WhatsApp message, or an email's first) is over as it is written, and what refused it
+# is the step's answer as a refused dial is: a WhatsApp contact who last wrote more than Meta's 24 hours
+# ago is a Conflict the flow reads. A WhatsApp message in the sandbox is answered `simulated`, as a
+# template is, and an SMS or an email answers no such key, as it always did. The words are said on the
+# conversation before this transaction commits: a step whose request died in that moment is sent again by
+# the flow's next stretch, and the contact reads the words twice.
 async def _text(session: AsyncSession, side: LiveSide, app: App, asked: TextStep, asked_by: str) -> JsonObject:
     if side.holders.find_serving(app.scope, asked.agent) is None:
         return {"sent": False, "refused": NO_APP, "message": f"nobody holds {asked.agent}"}
@@ -202,13 +204,15 @@ async def _text(session: AsyncSession, side: LiveSide, app: App, asked: TextStep
         subject=asked.subject,
         metadata=asked.metadata,
         instruction=asked.instruction,
+        channel=None if asked.channel is None else Channel(asked.channel),
     )
     by = Supervisor(id=asked_by, name=None)
     try:
         texted = await side.text(session, live.Texting(app.scope, asked.agent, wanted, by, now()))
     except PinecallError as refused:
         return {"sent": False, "refused": type(refused).__name__, "message": refused.message}
-    return {"sent": True, "call": texted.call, "from": texted.shown}
+    said: JsonObject = {"sent": True, "call": texted.call, "from": texted.shown}
+    return {**said, "simulated": True} if texted.simulated else said
 
 
 # A WhatsApp template is over as Meta takes it, and in the sandbox as it is answered: nothing is sent

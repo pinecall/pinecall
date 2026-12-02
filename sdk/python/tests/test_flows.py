@@ -101,6 +101,28 @@ async def test_a_call_step_dials_as_the_agents_slug_and_reads_how_it_ended(
     assert ended == [Called(answered=False, refused="Forbidden", message="a stranger")]
 
 
+async def test_a_text_on_whatsapp_says_its_channel_and_reads_the_sandboxs_answer(
+    door: AppDoor, kept: KeptApp
+) -> None:
+    sent: list[Texted] = []
+    kept.texted = {"sent": True, "simulated": True, "call": "call_text", "from": "+14155550134"}
+
+    @flow("follow-up")
+    async def follow_up(contact: JsonObject, step: Step) -> None:
+        phone = str(contact["phone"])
+        sent.append(await step.text(phone, Reminder, "Did you see it?", channel="whatsapp"))
+
+    run = await started(door, follow_up, "contact-7", {"phone": "+59899000001"})
+    assert (await advance(door, follow_up, run, slug_of)).status == "done"
+    assert kept.runs[run.id]["steps"][0]["asked"] == {  # type: ignore[index]
+        "agent": "brightside-reminder",
+        "to": "+59899000001",
+        "text": "Did you see it?",
+        "channel": "whatsapp",
+    }
+    assert (sent[0].sent, sent[0].simulated) == (True, True)
+
+
 async def test_a_text_step_writes_as_the_agents_slug_and_reads_what_it_came_to(
     door: AppDoor, kept: KeptApp
 ) -> None:

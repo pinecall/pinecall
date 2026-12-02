@@ -7,6 +7,7 @@ import { agent } from "../../src/agent/declaring.js";
 import { ownJudge } from "../../src/agent/harness.js";
 import { DeclarationRefused } from "../../src/agent/tools.js";
 import { isVoiceApp, voiceApp } from "../../src/runtime/app.js";
+import { flow } from "../../src/runtime/flows.js";
 
 class FrontDesk extends Agent {}
 class Billing extends Agent {}
@@ -193,5 +194,31 @@ describe("a page", () => {
     expect(() => voiceApp("brightside").line("+14155550134", FrontDesk).page("/var/www")).toThrow(DeclarationRefused);
     expect(() => voiceApp("brightside").page("ui/dist")).toThrow(/reach an agent/);
     expect(() => voiceApp("brightside").line("+14155550134", FrontDesk).page("ui/dist").page("site")).toThrow(/has its page already/);
+  });
+});
+
+describe("a schedule", () => {
+  const follow = flow("follow-up", async () => {});
+
+  it("is a cron and the flow it starts, which joins the app's flows", () => {
+    const app = voiceApp("brightside").cron(" */15  * * * * ", follow).cron("30 9 * * 1-5", follow);
+    expect(app.schedules()).toEqual([
+      { flow: "follow-up", cron: "*/15 * * * *" },
+      { flow: "follow-up", cron: "30 9 * * 1-5" },
+    ]);
+    expect(app.flows()).toEqual([follow]);
+  });
+
+  it("is refused when its cron is not five fields of digits, *, commas, dashes and slashes", () => {
+    expect(() => voiceApp("brightside").cron("*/15 * * *", follow)).toThrow(/is no cron: five fields/);
+    expect(() => voiceApp("brightside").cron("0 9 * * MON", follow)).toThrow(DeclarationRefused);
+    expect(() => voiceApp("brightside").cron("@daily", follow)).toThrow(DeclarationRefused);
+    expect(() => voiceApp("brightside").cron("0 9 * * *", (async () => {}) as never)).toThrow(/the flow it starts/);
+  });
+
+  it("is refused twice for one flow, and for a flow named as another of the app", () => {
+    expect(() => voiceApp("brightside").cron("0 9 * * *", follow).cron("0  9 * * *", follow)).toThrow(/follow-up runs on "0 9 \* \* \*" already/);
+    const app = voiceApp("brightside").on("visit.booked", flow("follow-up", async () => {}));
+    expect(() => app.cron("0 9 * * *", follow)).toThrow(/two flows of brightside are named follow-up/);
   });
 });

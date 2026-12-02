@@ -101,4 +101,29 @@ class VoiceAppTest < Minitest::Test
     again = Pinecall.flow("remind-visit") { |_visit, step| step.sleep("1h") }
     assert_raises(Pinecall::DeclarationRefused) { app.on("visit.moved", again) }
   end
+
+  def test_a_flow_on_a_cron_joins_the_apps_flows_its_cron_kept_one_space_apart
+    follow = Pinecall.flow("follow-up") { |_tick, step| step.sleep("1h") }
+    app = Pinecall.voice_app("brightside").cron(" */15  * * * * ", follow).cron("30 9 * * 1-5", follow)
+
+    assert_equal [{ flow: "follow-up", cron: "*/15 * * * *" }, { flow: "follow-up", cron: "30 9 * * 1-5" }], app.schedules
+    assert_equal [follow], app.flows
+  end
+
+  def test_a_cron_that_is_not_five_fields_of_digits_stars_commas_dashes_and_slashes_is_refused
+    follow = Pinecall.flow("follow-up") { nil }
+    ["*/15 * * *", "0 9 * * MON", "@daily"].each do |expression|
+      refused = assert_raises(Pinecall::DeclarationRefused) { Pinecall.voice_app("brightside").cron(expression, follow) }
+      assert_match(/is no cron: five fields/, refused.message)
+    end
+    assert_raises(Pinecall::DeclarationRefused) { Pinecall.voice_app("brightside").cron("0 9 * * *", "follow-up") }
+  end
+
+  def test_one_flow_on_one_cron_twice_and_a_flow_named_as_another_are_refused
+    follow = Pinecall.flow("follow-up") { nil }
+    twice = assert_raises(Pinecall::DeclarationRefused) { Pinecall.voice_app("brightside").cron("0 9 * * *", follow).cron("0  9 * * *", follow) }
+    assert_equal 'follow-up runs on "0 9 * * *" already', twice.message
+    app = Pinecall.voice_app("brightside").on("visit.booked", Pinecall.flow("follow-up") { nil })
+    assert_raises(Pinecall::DeclarationRefused) { app.cron("0 9 * * *", follow) }
+  end
 end

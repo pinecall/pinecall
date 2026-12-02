@@ -475,7 +475,7 @@ gateway hands it the runs that are ready.
 | `step.sleep("2h")` | the run sleeps: a number and `s`, `m`, `h` or `d` |
 | `step.sleepUntil(at, { before })` | until a time, a `Date` or an ISO string, or that long before it |
 | `step.call(to, Agent, { state, metadata, greeting, instruction, from })` | the agent calls the number, as `pinecall dial` does, and the step answers how the call ended: `{ answered, reason, call }`. A dial the org's guards refused answers at once with `{ answered: false, refused, message }` |
-| `step.text(to, Agent, words, { from, subject, metadata, instruction })` | the agent sends the contact one SMS first, as `pinecall text` does, or, to an address, the first email of a thread under `subject` (`step.text(to, Agent, { subject, instruction })` leaves its words to the agent), and the step answers at once: `{ sent, call, from }`, or `{ sent: false, refused, message }` |
+| `step.text(to, Agent, words, { from, subject, metadata, instruction, channel })` | the agent sends the contact one SMS first, as `pinecall text` does, or, to an address, the first email of a thread under `subject` (`step.text(to, Agent, { subject, instruction })` leaves its words to the agent), and the step answers at once: `{ sent, call, from }`, or `{ sent: false, refused, message }`. `channel: "whatsapp"` sends the words on WhatsApp, only within Meta's 24 hours since the contact last wrote: past them nothing is sent (`sent: false`, only a template reaches them); in the sandbox it is answered `simulated: true` and nothing leaves |
 | `step.template(to, Agent, name, { language, variables, from, text, metadata })` | the agent sends the contact one WhatsApp template, as `pinecall template` does: approved at Meta in `language`, its body filled by `variables` in order; `text`, what it says once filled, opens the contact's conversation as its first turn, with `metadata`; answers `{ sent, simulated, messageId, from, call }`, or `{ sent: false, refused, message }`. In the sandbox it is answered `simulated` and never sent |
 | `step.extract(text, Schema, { instructions, model })` | a model reads `text` into the zod object `Schema` (or a JSON Schema of an object) and the step answers with it, parsed: no agent is involved, no call is opened and nothing is listed among the calls; `model` is `vendor/model` (unsaid, the platform's own for written words); the request is one written turn of the org, on its own key for the vendor or one the platform lends, and what it spent is listed in the org's usage under the app. Throws `ExtractRefused` (`refused`, `message`) when no key runs the model, the messages ran out, or it would not answer by the schema |
 | `step.waitFor(event, { match, within })` | the run waits for an event sent to the app whose data has what `match` names; it answers the event's data, or `null` once `within` passed |
@@ -495,6 +495,12 @@ the entries it says yes to.
 `mail` is `{ to, from, fromName, subject, text, messageId, date }` and `mail.olderThan("24h")`, counted to the run's
 start. A filter between the two takes some emails only: `app.onMail("notice", { from, to, subject }, …)`, a string
 (the whole address, a piece of the subject) or a RegExp, so one mailbox feeds several flows.
+
+`app.cron("*/15 * * * *", followUp)` starts a run of the flow on a schedule: five fields (minute hour day month
+weekday, of digits, `*`, commas, dashes and slashes), read in the app's `timezone`, UTC without one. Each run's input
+is `{ at, cron }`, the tick as an ISO time in UTC and the expression. Only the latest tick missed runs, never a burst,
+and a tick waits while the run of the one before was never taken. The process declares the app's whole set of
+schedules when its flow loop starts, so a release that dropped a cron drops it; one flow on one cron twice is refused.
 
 Each time a run is woken its function is called again from the top, and every step already in the
 journal answers what it came to without doing it again. Two rules follow. What must happen once

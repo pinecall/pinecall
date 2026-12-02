@@ -18,9 +18,11 @@ export interface Called {
   message?: string;
 }
 
-/** What a text a flow sent came to. `refused` names why nothing was sent: a dial guard, a contact who stopped, nobody holding the agent. */
+/** What a text a flow sent came to. `refused` names why nothing was sent: a dial guard, a contact who stopped, a closed WhatsApp window, nobody holding the agent. */
 export interface Texted {
   sent: boolean;
+  /** True in the sandbox on WhatsApp: nothing left, and nobody was written to. */
+  simulated?: boolean;
   /** The conversation the words were said on. */
   call?: string;
   /** The number they left from. */
@@ -102,6 +104,12 @@ export interface Opening {
 export interface TextOptions {
   /** Which of the agent's SMS numbers, or email addresses, it leaves from. */
   from?: string;
+  /**
+   * `"whatsapp"` sends the words on WhatsApp, only within Meta's 24 hours since the contact last wrote: past them
+   * nothing is sent and the step answers `{ sent: false, refused, message }`, as only a template reaches them then.
+   * SMS when left out.
+   */
+  channel?: "sms" | "whatsapp";
   /** An email's subject: the thread's, and every reply's after it. */
   subject?: string;
   /** What the conversation's call.started carries, as a call's does. */
@@ -118,7 +126,7 @@ export interface Step {
   sleepUntil(at: Date | string, options?: { before?: string }): Promise<void>;
   /** Have an agent call a number, and wait for how the call ended. */
   call(to: string, agent: Ctor, opening?: Opening): Promise<Called>;
-  /** Have an agent send a contact one SMS first, or an address the first email of a thread: `step.text(visit.phone, Reminder, "Your cleaning is tomorrow at 9:30.")`. */
+  /** Have an agent send a contact one SMS first (one WhatsApp message with `{ channel: "whatsapp" }`), or an address the first email of a thread: `step.text(visit.phone, Reminder, "Your cleaning is tomorrow at 9:30.")`. */
   text(to: string, agent: Ctor, words: string, options?: TextOptions): Promise<Texted>;
   /** Have an agent write an address the first email of a thread itself, on `instruction`: `step.text(visit.email, Reminder, { subject: "Your visit", instruction: "Remind Ana of her cleaning." })`. */
   text(to: string, agent: Ctor, options: TextOptions & { subject: string }): Promise<Texted>;

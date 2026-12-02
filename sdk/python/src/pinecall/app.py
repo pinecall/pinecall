@@ -8,6 +8,7 @@ from typing import Any, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pinecall import _config, _harness
+from pinecall._cron import scheduled
 from pinecall._handoff import Answering, taken_by
 from pinecall.agent import Agent
 from pinecall.errors import DeclarationRefused
@@ -89,6 +90,7 @@ class VoiceApp:
     _silence: dict[str, object] | None = None
     _hearing: dict[str, list[Hearing]] = field(default_factory=dict[str, list[Hearing]])
     _starting: dict[str, list[Flow]] = field(default_factory=dict[str, list[Flow]])
+    _scheduled: list[tuple[Flow, str]] = field(default_factory=list[tuple[Flow, str]])
 
     def line(
         self,
@@ -160,15 +162,7 @@ class VoiceApp:
                 " or the flow it starts"
             )
         if isinstance(handler, Flow):
-            other = next(
-                (one for one in self.flows() if one.name == handler.name and one is not handler),
-                None,
-            )
-            if other is not None:
-                raise DeclarationRefused(
-                    f"two flows of {self.name} are named {handler.name}:"
-                    " a run is kept by its flow's name"
-                )
+            self._named_once(handler)
             self._starting.setdefault(name, []).append(handler)
         else:
             self._hearing.setdefault(name, []).append(handler)
@@ -205,12 +199,34 @@ class VoiceApp:
             self._silence["times"] = times
         return self
 
+    def cron(self, expression: str, flow: Flow) -> "VoiceApp":
+        """Start a run of `flow` on a schedule: `app.cron("*/15 * * * *", follow_up)`.
+
+        Five fields (minute hour day month weekday), read in the app's timezone, UTC without one.
+        Each run's input is `{"at": <the tick, ISO in UTC>, "cron": expression}`.
+        """
+        self._named_once(flow)
+        self._scheduled.append(scheduled(expression, flow, self._scheduled))
+        return self
+
+    def schedules(self) -> list[JsonObject]:
+        """The app's schedules, as the gateway is told them."""
+        return [{"flow": one.name, "cron": cron} for one, cron in self._scheduled]
+
     def flows(self) -> list[Flow]:
         """Every flow the app starts, once each."""
         found: list[Flow] = []
-        for flows in self._starting.values():
-            found += [one for one in flows if one not in found]
+        for flows in [*self._starting.values(), [one for one, _ in self._scheduled]]:
+            for one in flows:
+                if one not in found:
+                    found.append(one)
         return found
+
+    def _named_once(self, flow: Flow) -> None:
+        if any(one.name == flow.name and one is not flow for one in self.flows()):
+            raise DeclarationRefused(
+                f"two flows of {self.name} are named {flow.name}: a run is kept by its flow's name"
+            )
 
     def started_by(self, name: str) -> list[Flow]:
         """The flows an entry of that name starts."""

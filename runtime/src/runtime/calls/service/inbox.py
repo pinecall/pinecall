@@ -123,6 +123,18 @@ async def find_newest_call_with(
     return newest[0] if newest else None
 
 
+# The calls looked at for the contact's last line: one person rarely has more conversations than this open
+# with one agent within a day.
+LOOKED_BACK = 10
+
+
+async def find_last_heard(
+    session: AsyncSession, scope: Scope, slug: str, contact: str, channel: Channel
+) -> float | None:
+    """When the contact last wrote to the agent on the channel, as epoch seconds; None when they never did."""
+    return await InboxRepository(session).find_last_heard(scope, slug, contact, channel, among=LOOKED_BACK)
+
+
 # Each call's log is read on the session that read the thread: until 2026-11 each was asked of the
 # store, a second connection twenty times over.
 async def thread_of(session: AsyncSession, scope: Scope, slug: str, contact: str) -> ContactThread:

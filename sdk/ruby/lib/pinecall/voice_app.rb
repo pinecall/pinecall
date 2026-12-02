@@ -2,12 +2,14 @@
 
 module Pinecall
   # A voice app: the numbers a project answers, the agent that answers each, and what they share.
-  # `line`, `rule`, `silence`, `on` and `page` return the app, so they chain.
+  # `line`, `rule`, `silence`, `on`, `cron` and `page` return the app, so they chain.
   class VoiceApp
     A_NAME = /\A[a-z0-9][a-z0-9-]*\z/
     A_NUMBER = /\A\+[1-9]\d{6,14}\z/
     SECONDS = /\A(\d+)s\z/
     A_ZONE = %r{\A(UTC|[A-Z][A-Za-z_]+(/[A-Za-z0-9_+-]+)+)\z}
+    # The shape alone: the gateway parses the expression.
+    A_CRON_FIELD = %r{\A[*\d,/-]+\z}
     # The type of the entry a line an agent logs is kept as: its own name is inside it.
     A_LOGGED_LINE = "custom"
 
@@ -46,6 +48,7 @@ module Pinecall
       @silence = nil
       @hearing = Hash.new { |all, key| all[key] = [] }
       @starting = Hash.new { |all, key| all[key] = [] }
+      @scheduled = []
       VoiceApp.made << self
     end
 
@@ -98,14 +101,33 @@ module Pinecall
       if flow.nil?
         @hearing[name] << handler
       else
-        if flows.any? { |one| one.name == flow.name && !one.equal?(flow) }
-          raise DeclarationRefused, "two flows of #{@name} are named #{flow.name}: a run is kept by its flow's name"
-        end
-
+        named_once(flow)
         @starting[name] << flow
       end
       self
     end
+
+    # Start a run of `flow` on a schedule: `app.cron("*/15 * * * *", follow_up)`. Five fields (minute hour day
+    # month weekday) read in the app's timezone, UTC without one. Each run's input is `{ at:, cron: }`: the tick,
+    # an ISO time in UTC, and the expression.
+    def cron(expression, flow)
+      fields = expression.to_s.split
+      unless fields.length == 5 && fields.all? { |field| A_CRON_FIELD.match?(field) }
+        raise DeclarationRefused, "\"#{expression}\" is no cron: five fields (minute hour day month weekday) of digits, *, commas, dashes and slashes, " \
+                                  "like \"*/15 * * * *\""
+      end
+      raise DeclarationRefused, "app.cron takes a cron and the flow it starts: app.cron(\"*/15 * * * *\", follow_up)" unless flow.is_a?(Flow)
+
+      cron = fields.join(" ")
+      named_once(flow)
+      raise DeclarationRefused, "#{flow.name} runs on \"#{cron}\" already" if @scheduled.any? { |one, kept| one.equal?(flow) && kept == cron }
+
+      @scheduled << [flow, cron]
+      self
+    end
+
+    # The app's schedules, as the gateway is told them.
+    def schedules = @scheduled.map { |flow, cron| { flow: flow.name, cron: } }
 
     # The app's page: `app.page("ui/dist")`, served by the platform at the app's own name;
     # `only: "sandbox"` keeps it out of production, whose deploy sends the app alone.
@@ -133,7 +155,7 @@ module Pinecall
     end
 
     # Every flow the app starts, once each.
-    def flows = @starting.values.flatten.uniq
+    def flows = [*@starting.values.flatten, *@scheduled.map(&:first)].uniq
 
     # The flows an entry of that name starts.
     def started_by(name) = @starting.fetch(name.to_s, [])
@@ -189,6 +211,12 @@ module Pinecall
     private
 
     def agent?(given) = given.is_a?(Class) && given < Agent
+
+    def named_once(flow)
+      return unless flows.any? { |one| one.name == flow.name && !one.equal?(flow) }
+
+      raise DeclarationRefused, "two flows of #{@name} are named #{flow.name}: a run is kept by its flow's name"
+    end
 
     def once(klass, field, app_says)
       return true if klass.environment[field].nil?

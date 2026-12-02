@@ -12,6 +12,9 @@ module Pinecall
       # What the app is owed, waited for up to `wait_s` seconds: `{ events: [...], runs: [...] }`.
       def take_work(door, wait_s) = asked(door, :post, "/work", { wait_s: }) || { events: [], runs: [] }
 
+      # Replace the app's whole set of schedules (`[{ flow:, cron: }]`), read in `timezone` (UTC when nil).
+      def declare_schedules(door, timezone, schedules) = asked(door, :put, "/schedules", { timezone:, schedules: })
+
       # The event was handled.
       def event_heard(door, event) = asked(door, :post, "/events/#{event}/heard", {})
 
@@ -51,6 +54,7 @@ module Pinecall
       def asked(door, method, path, body = nil)
         url = "#{door.url.chomp("/")}/v1/apps/#{escaped(door.app)}#{path}"
         return Rest.get(url, api_key: door.api_key, env: door.env) if method == :get
+        return Rest.put(url, body, api_key: door.api_key, env: door.env) if method == :put
 
         Rest.post(url, body, api_key: door.api_key, env: door.env)
       end

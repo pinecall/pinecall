@@ -159,7 +159,7 @@ outlives a deploy, a crash and a night with nothing running.
 | `await step.sleep("2h")` | the run sleeps: a number and `s`, `m`, `h` or `d` |
 | `await step.sleep_until(at, before="24h")` | until a time (a `datetime` with its zone, or an ISO string), or that long before it |
 | `await step.call(to, Agent, state=, metadata=, greeting=, instruction=, from_=)` | the agent calls the number, and the step answers how the call ended: `Called(answered, reason, call)`, or at once `Called(answered=False, refused=, message=)` when the org's guards refused it |
-| `await step.text(to, Agent, words, from_=, subject=, metadata=, instruction=)` | the agent sends the contact one SMS first, or, to an address, the first email of a thread under `subject` (its `words` left out, the agent writes it on `instruction`), and the step answers at once: `Texted(sent, call, from_)`, or `Texted(sent=False, refused, message)` |
+| `await step.text(to, Agent, words, from_=, subject=, metadata=, instruction=, channel=)` | the agent sends the contact one SMS first, or, to an address, the first email of a thread under `subject` (its `words` left out, the agent writes it on `instruction`), and the step answers at once: `Texted(sent, call, from_)`, or `Texted(sent=False, refused, message)`. `channel="whatsapp"` sends the words on WhatsApp, only within Meta's 24 hours since the contact last wrote: past them nothing is sent, and only a template reaches them; in the sandbox it is answered `simulated=True` and nothing leaves |
 | `await step.template(to, Agent, name, language=, variables=, from_=, text=, metadata=)` | the agent sends the contact one WhatsApp template, approved at Meta in `language`, its body filled by `variables` in order; `text`, what it says once filled, opens the contact's conversation as its first turn, with `metadata`; the step answers at once: `Templated(sent, simulated, message_id, from_, call)`, or `refused` and `message`. In the sandbox it is answered `simulated` and never sent |
 | `await step.extract(text, Schema, instructions=, model=)` | a model reads `text` into the pydantic model `Schema` (or a JSON Schema of an object, answered as a dict): no agent is involved, no call is opened and nothing is listed among the calls; `model` is `vendor/model` (unsaid, the platform's own); the request is one written turn of the org, on its own key or one the platform lends, and what it spent is listed in the org's usage under the app. Raises `ExtractRefused` (`refused`) when no key runs the model, the messages ran out, or it would not answer by the schema |
 | `await step.wait_for(event, match=, within=)` | waits for an event sent to the app whose data has what `match` names; its data, or `None` once `within` passed |
@@ -171,6 +171,12 @@ outlives a deploy, a crash and a night with nothing running.
 `step.template(…, retry=(3, "10m"))` tries again while what refused the send may pass (`transient` in its
 answer), sleeping between tries. What the function returns is kept on the run as what came of it: a sentence,
 or a few facts.
+
+`app.cron("*/15 * * * *", follow_up)` starts a run of the flow on a schedule: five fields (minute hour day month
+weekday, of digits, `*`, commas, dashes and slashes), read in the app's `timezone`, UTC without one. Each run's input
+is `{"at": <the tick, ISO in UTC>, "cron": <the expression>}`. Only the latest tick missed runs, never a burst, and a
+tick waits while the run of the one before was never taken. The process declares the app's whole set of schedules
+when its flow loop starts, so a release that dropped a cron drops it; one flow on one cron twice is refused.
 
 Each time a run is woken its function is called again from the top, and every step already in the
 journal answers what it came to without doing it again. What must happen once goes inside

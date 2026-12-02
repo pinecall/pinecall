@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **An app's flows run on a cron, kept by the box.** `PUT /v1/apps/{app}/schedules` `{timezone, schedules: [{flow,
+  cron}]}` replaces the app's whole set in its env (a schedule named again keeps its last tick), and `GET` reads it
+  with each one's `last_tick` and `next_tick`. Five fields (`*`, numbers, ranges, lists, steps), read on the zone's
+  wall clock (UTC when none; a time DST skips never ticks, one it passes twice ticks once), 50 at most; a rule broken
+  is a 400 naming it. `flow_schedules` (migration 000045, row-level security) keeps them, and the loop
+  `flow-schedules` ticks them every 15 seconds, each row held by one gateway: the latest tick due after the last one
+  (never one before the schedule was set) starts a run keyed `cron:<tick>` with the input `{at, cron}`, the tick in
+  UTC to the second. Missed ticks fire once, at the latest, and the log counts them; a tick whose schedule still has
+  a run ready that no process holds is skipped, so an app nobody runs keeps one run waiting. Removing a hosted app
+  removes its schedules. The parser is `kit/cron.py`, with no new dependency.
+- **A flow's `text` writes on WhatsApp inside Meta's 24 hours.** The step takes `channel` (`sms`, `whatsapp`, or
+  none as before). On WhatsApp the words go to a contact whose last message to the agent there is under 24 hours old
+  (read from their calls' facts: `calls.find_last_heard`), on their open conversation or a new one, with no cold
+  guard of a dial, as a reply; past the window the step answers `{sent: false, refused: "Conflict", message}`. The
+  sandbox answers `simulated: true` and asks nothing of Meta.
 - **An address's received mail.** `GET /v1/numbers/{number}/mail` lists the emails an address received, newest
   first: from the app's `mail.received` events when an app reads it, from its agent's conversations otherwise.
 - **The desk steers an open conversation no gateway runs.** A supervisor's verb (`say`, `whisper`, `takeover`…) or a

@@ -32,6 +32,11 @@ class KeptApp:
         self.extracted: object = {"data": {"phone": "+541131258777", "name": "Soledad"}}
         self.staged = 202
         self.down: str | None = None
+        # The set of schedules the app declared last; a refusal of the next set, when given.
+        self.schedules: object = None
+        self.refuses_schedules: str | None = None
+        # How many asks for work are answered 503 before the gateway is back.
+        self.away = 0
         self._runner: web.AppRunner | None = None
         self.door = AppDoor("", "pk_test", None, APP)
 
@@ -71,11 +76,19 @@ class KeptApp:
         self.asked.append(f"POST {request.path} {await request.text()}")
         return web.json_response({"call": request.match_info["call"]}, status=self.staged)
 
-    async def _app(self, request: web.Request) -> web.Response:  # noqa: C901, PLR0911 - one door per branch, as the gateway's
+    async def _app(self, request: web.Request) -> web.Response:  # noqa: C901, PLR0911, PLR0912 - one door per branch, as the gateway's
         path = "/" + request.match_info["rest"]
         body: dict[str, object] = json.loads(await request.text() or "{}")
         self.asked.append(f"{request.method} {path}")
         parts = [one for one in path.split("/") if one]
+        if path == "/schedules":
+            if self.refuses_schedules is not None:
+                return web.json_response({"detail": self.refuses_schedules}, status=400)
+            self.schedules = body
+            return web.json_response({"schedules": []})
+        if path == "/work" and self.away > 0:
+            self.away -= 1
+            return web.json_response({"detail": "the gateway is restarting"}, status=503)
         if path == "/work":
             owed = [one for one in self.events if one["id"] not in self.heard]
             ready = [copy.deepcopy(run) for run in self.runs.values() if run["status"] == "ready"]

@@ -63,9 +63,9 @@ lib/pinecall/
   asking.rb                  a tool that stops to ask, on its own thread, and the answer that lets it go on
   screen.rb                  `Pinecall.part`, the screen a class draws, its scenes and `show_screen`
   handoff.rb                 a team: `takes`, the transfer tools, who answers a line that chooses
-  voice_app.rb               `Pinecall.voice_app`: lines, rules, silence, `on`, the page, what it adds to each agent
+  voice_app.rb               `Pinecall.voice_app`: lines, rules, silence, `on`, `cron`, the page, what it adds to each agent
   flows.rb                   `Pinecall.flow`: a block that outlives a call, its steps against the run's journal
-  flow_loop.rb               the loop an app keeps: events to their handlers and flows, runs a stretch further
+  flow_loop.rb               the loop an app keeps: its schedules declared, events to their handlers and flows, runs a stretch further
   serve.rb                   `Pinecall::Serve.main`: the entry the one CLI starts — `start`, `prompt` — and `Pinecall.serve`
   serve/loading.rb           its flags, the class in a file and the callers in `test/personas.rb` beside it, a state field by field
   serve/declared_docs.rb     the `docs/` folder beside a class that declares its base, pushed once the agent registers

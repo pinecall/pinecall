@@ -152,6 +152,22 @@ def test_a_flow_handed_to_on_is_started_by_the_entry_and_two_of_one_name_are_ref
         app.on("visit.moved", again)
 
 
+def test_a_flow_on_a_cron_joins_the_apps_flows_and_its_name_is_one_flows() -> None:
+    app = voice_app("brightside").cron("*/15 * * * *", remind).cron("0 9 * * 1-5", remind)
+    assert app.schedules() == [
+        {"flow": "remind-visit", "cron": "*/15 * * * *"},
+        {"flow": "remind-visit", "cron": "0 9 * * 1-5"},
+    ]
+    assert app.flows() == [remind]
+
+    @flow("remind-visit")
+    async def again(visit: JsonObject, step: Step) -> None:
+        await step.sleep("1h")
+
+    with pytest.raises(DeclarationRefused, match="two flows of brightside"):
+        voice_app("brightside").on("visit.booked", again).cron("0 9 * * *", remind)
+
+
 def test_a_silence_is_seconds_and_words() -> None:
     with pytest.raises(DeclarationRefused, match="silence is"):
         voice_app("brightside").silence(after="soon", say="¿Hola?")

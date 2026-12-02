@@ -123,6 +123,13 @@ async def take_work(door: AppDoor, wait_s: float) -> Work:
     )
 
 
+async def declare_schedules(
+    door: AppDoor, timezone: str | None, schedules: list[JsonObject]
+) -> None:
+    """Replace the app's whole set of schedules, read in `timezone` (UTC when None)."""
+    await _asked(door, "PUT", "/schedules", {"timezone": timezone, "schedules": schedules})
+
+
 async def event_heard(door: AppDoor, event: int) -> None:
     """The event was handled."""
     await _asked(door, "POST", f"/events/{event}/heard")

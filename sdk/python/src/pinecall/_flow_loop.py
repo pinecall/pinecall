@@ -102,15 +102,35 @@ async def worked_once(working: Working, wait_s: float) -> None:
     await asyncio.gather(*(stretched(run) for run in owed.runs))
 
 
+async def schedules_declared(working: Working, *, quiet: bool = False) -> None:
+    """Tell the gateway the app's whole set of schedules, an empty one too.
+
+    A release that dropped a cron drops it there. A refusal is said unless `quiet`; a gateway that
+    did not answer is raised, as an outage.
+    """
+    app = working.app
+    try:
+        await _app_work.declare_schedules(working.door, app.timezone, app.schedules())
+    except PinecallError as failed:
+        if not quiet:
+            working.report(f"the schedules were not declared: {failed}")
+
+
 async def work(working: Working) -> None:
-    """Keep taking work until cancelled; a gateway away is one line per outage."""
-    said = False
+    """Keep taking work until cancelled; a gateway away is one line per outage.
+
+    The schedules are declared first, and again after every outage.
+    """
+    said, declaring = False, True
     while True:
         try:
+            if declaring:
+                await schedules_declared(working, quiet=said)
+            declaring = False
             await worked_once(working, WAITS_S)
             said = False
         except (PinecallError, httpx.HTTPError) as failed:
             if not said:
                 working.report(f"flows: {failed}")
-            said = True
+            said, declaring = True, True
             await asyncio.sleep(RESTS_S)

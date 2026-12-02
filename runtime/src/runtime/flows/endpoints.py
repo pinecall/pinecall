@@ -1,4 +1,4 @@
-"""The flows endpoints: an event sent to an app, the work its process is owed, its runs and each run's journal."""
+"""The flows endpoints: an event sent to an app, the work its process is owed, its runs, journals and schedules."""
 
 from typing import Annotated
 
@@ -7,7 +7,7 @@ from fastapi import APIRouter, Query
 from runtime.enums import RunStatus
 from runtime.flows import schemas
 from runtime.flows.auth import ReadsMail, TheApp, TheAppRead, TheLiveSide
-from runtime.flows.service import mail, runs, steps
+from runtime.flows.service import mail, runs, schedules, steps
 from runtime.handles import TheSessions
 from runtime.live.auth import AppKey
 from runtime.postgres import Session
@@ -81,6 +81,22 @@ async def end_run(app: TheApp, run: str, body: schemas.EndRequest, session: Sess
 async def cancel_run(app: TheApp, run: str, session: Session) -> schemas.RunRow:
     """Stop a run where it stands."""
     return schemas.RunRow.of(await runs.cancel_run(session, app, run))
+
+
+# The app's process says its whole set as its flow loop starts: a release with none drops the ones before.
+@router.put("/v1/apps/{app}/schedules")
+async def put_schedules(app: TheApp, body: schemas.SchedulesRequest, session: Session) -> schemas.ScheduleList:
+    """Make the app's schedules these: each flow on its cron, read in the zone given."""
+    asked = [schedules.ScheduleAsked(one.flow, one.cron) for one in body.schedules]
+    found = await schedules.put_schedules(session, app, body.timezone, asked)
+    return schemas.ScheduleList(schedules=[schemas.ScheduleRow.model_validate(one) for one in found])
+
+
+@router.get("/v1/apps/{app}/schedules")
+async def list_schedules(app: TheAppRead, session: Session) -> schemas.ScheduleList:
+    """The app's schedules, with the last tick each dealt with and the next to come."""
+    found = await schedules.list_schedules(session, app)
+    return schemas.ScheduleList(schedules=[schemas.ScheduleRow.model_validate(one) for one in found])
 
 
 # Beside the number's other doors (telephony), here where both are read: an address an app reads keeps its

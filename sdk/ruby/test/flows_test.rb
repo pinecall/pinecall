@@ -87,6 +87,17 @@ class FlowsTest < Minitest::Test
     assert_equal [false, "Forbidden"], [sent.last.sent, sent.last.refused]
   end
 
+  def test_a_text_on_whatsapp_says_its_channel_and_reads_the_sandboxs_answer
+    @kept.texted = { sent: true, simulated: true, call: "call_text", from: "+14155550134" }
+    sent = []
+    follow = Pinecall.flow("follow-up") { |contact, step| sent << step.text(contact[:phone], Reminder, "Did you see it?", channel: "whatsapp") }
+
+    assert_equal "done", follow.advance(@door, follow.started(@door, "contact-7", { phone: "+59899000001" }), SLUG_OF).status
+    asked = { agent: "brightside-reminder", to: "+59899000001", text: "Did you see it?", channel: "whatsapp" }
+    assert_equal asked, @kept.runs["run_1"][:steps].first[:asked]
+    assert_equal [true, true], [sent.first.sent, sent.first.simulated]
+  end
+
   def test_an_extract_step_reads_words_with_no_agent_and_raises_a_refusal
     read = []
     shape = { type: "object", properties: { phone: { type: "string" }, name: { type: "string" } } }

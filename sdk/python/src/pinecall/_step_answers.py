@@ -29,13 +29,17 @@ class Called:
 
 @dataclass(frozen=True)
 class Texted:
-    """What a text a flow sent came to; `refused` names why nothing was sent."""
+    """What a text a flow sent came to; `refused` names why nothing was sent.
+
+    `simulated`: the sandbox on WhatsApp, where it is answered and nothing leaves.
+    """
 
     sent: bool
     call: str | None = None
     from_: str | None = None
     refused: str | None = None
     message: str | None = None
+    simulated: bool = False
 
 
 @dataclass(frozen=True)
