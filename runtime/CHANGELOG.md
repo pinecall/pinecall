@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A participant reads which tool runs.** The public projection keeps `tool.call` with its `call_id` and `name`,
+  never its arguments, so a page can say what the agent is doing while its reply waits. The widget's `tools`
+  attribute maps each tool's name to the words it shows in place of the typing dots
+  (`tools='{"lookUpOrder": "Looking up your order…"}'`); a tool not in it keeps the dots.
 - **An app's flows run on a cron, kept by the box.** `PUT /v1/apps/{app}/schedules` `{timezone, schedules: [{flow,
   cron}]}` replaces the app's whole set in its env (a schedule named again keeps its last tick), and `GET` reads it
   with each one's `last_tick` and `next_tick`. Five fields (`*`, numbers, ranges, lists, steps), read on the zone's

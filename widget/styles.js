@@ -127,6 +127,10 @@ export const STYLE = `
   .lines li.typing { display: inline-flex; gap: 4px; align-items: center; padding: 13px 14px; }
   .lines li.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--_muted); animation: pc-dot 1.2s infinite ease-in-out; }
   .lines li.typing i:nth-child(2) { animation-delay: .2s; } .lines li.typing i:nth-child(3) { animation-delay: .4s; }
+  .lines li.typing.working { display: block; padding: 10px 14px; font-size: 14px; }
+  .lines li.typing.working span { background: linear-gradient(90deg, var(--_muted) 0%, var(--_muted) 40%, currentColor 50%, var(--_muted) 60%, var(--_muted) 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: pc-shimmer 1.8s linear infinite; }
+  @keyframes pc-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+  @media (prefers-reduced-motion: reduce) { .lines li.typing.working span { animation: none; color: var(--_muted); background: none; } }
   @keyframes pc-dot { 0%, 80%, 100% { opacity: .35; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
   .said { display: block; white-space: normal; }
   .said p { margin: 0; } .said p + p, .said ul + p, .said p + ul { margin-top: 6px; }

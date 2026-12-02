@@ -40,6 +40,8 @@ PUBLIC_ENTRY_FIELDS: Mapping[str, tuple[str, ...]] = {
     "confirm.declined": (),
     "call.transferred": ("to", "mode", "ok", "error"),
     "call.line": ("held",),
+    # Which tool runs, never what it was given: a page says it in its own words while the reply waits.
+    "tool.call": ("call_id", "name"),
     "event.received": ("name", "data", "source", "identity"),
     "state.changed": ("state", "changed"),
     "log.gap": ("from_seq", "to_seq", "snapshot"),

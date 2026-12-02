@@ -4,6 +4,11 @@ All notable changes to `@pinecall/room`. The format is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version numbers and tags are the
 maintainer's call.
 
+## Unreleased
+
+- A `tool.call` read with a call's own token names the tool alone: it reads with `arguments` empty, in place of
+  being unreadable.
+
 ## 0.11.56 — a note left while a call runs reaches the agent's prompt at once (2026-11-30)
 
 - Released with the SDKs: nothing of this package changed.

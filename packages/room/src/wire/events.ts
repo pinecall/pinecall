@@ -324,7 +324,8 @@ export const SupervisorWhisperedSchema = z.strictObject({
 export const ToolCallSchema = z.strictObject({
   call_id: z.string(),
   name: z.string(),
-  arguments: z.record(z.string(), z.unknown()),
+  // A participant's reading has no arguments: the public log names the tool alone.
+  arguments: z.record(z.string(), z.unknown()).default({}),
   speech_id: z.string().nullish(),
 });
 

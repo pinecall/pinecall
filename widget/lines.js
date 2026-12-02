@@ -153,6 +153,17 @@ export class Lines {
     this.typingTimer = setTimeout(() => this.settled(true), WORDLESS_AFTER_MS);
   }
 
+  /** The dots say what the agent is doing (the page's words for the tool it runs), until its first word. */
+  working(words) {
+    this.waiting();
+    const label = document.createElement("span");
+    label.textContent = words;
+    this.typing.className = "agent typing working";
+    this.typing.setAttribute("aria-label", words);
+    this.typing.replaceChildren(label);
+    this.scroll();
+  }
+
   settled(timedOut = false) {
     clearTimeout(this.typingTimer);
     this.typing?.remove();

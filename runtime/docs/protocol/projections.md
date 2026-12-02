@@ -53,6 +53,7 @@ absent from the table is dropped whole, and a field absent from a row is dropped
 | `confirm.granted` · `confirm.declined` | none: the type is the verdict |
 | `call.transferred` | `to` `mode` `ok` `error` |
 | `call.line` | `held` |
+| `tool.call` | `call_id` `name`: which tool runs, never its arguments, so a page can say it in its own words while the reply waits (the widget's `tools`) |
 | `event.received` | `name` `data` `source` `identity`, only for the viewer who sent it |
 | `state.changed` | `state` `changed`, filtered to the fields declared `public`, never its cause |
 | `log.gap` | `from_seq` `to_seq` `snapshot` |

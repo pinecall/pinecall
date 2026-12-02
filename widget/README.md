@@ -82,6 +82,7 @@ token. Use one tag per agent; several can share a page.
 | `tagline` | optional | the line under the name, after the company |
 | `lang` | optional | the language of the widget's own words: `en` (default) or `es`. The agent answers in whatever language the visitor speaks either way. Dictation is asked for in this language |
 | `text-<key>` | optional | any one of the widget's words, in place of the language's ([below](#the-words)): `text-add-to-cart="Book it"` |
+| `tools` | optional | what the chat says while a tool runs, in place of the typing dots: a JSON object of each tool's name and its words, `tools='{"lookUpOrder": "Looking up your order…"}'`. A tool not in it keeps the dots. The visitor's browser learns which tool runs, by its name alone, never its arguments ([projections](../runtime/docs/protocol/projections.md)) |
 | `greeting` | optional | the agent's first line, shown the moment the panel opens and replaced by the agent's own first words; plain text, matched against the agent's without the asterisks of its **bold** |
 | `label` | optional | the button's text, beside its icon. Without it the button is a round icon, and the label (`Talk to <name>`) is its accessible name |
 | `icon` | optional | `none` leaves the button without its icon (and so shows its label) |

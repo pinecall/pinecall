@@ -27,6 +27,16 @@ def test_a_participant_never_reads_whose_agent_or_call_it_is() -> None:
     assert set(projected) == {"seq", "ts", "type", "ephemeral", "data"}
 
 
+def test_a_participant_reads_which_tool_runs_and_never_what_it_was_given() -> None:
+    data = {"call_id": "tc_1", "name": "verPropiedad", "arguments": {"id": 2821009}, "speech_id": "speech_1"}
+    entry = Entry(seq=9, ts=2.0, call="call_1", agent="pip", type="tool.call", ephemeral=False, data=data)
+
+    projected = project_entry(entry, THE_PUBLIC, None)
+
+    assert projected is not None
+    assert projected["data"] == {"call_id": "tc_1", "name": "verPropiedad"}
+
+
 async def test_a_stream_begun_before_its_call_opened_reads_what_is_public_once_it_has() -> None:
     """A page follows from the mint: the declaration is asked for again at each entry until the call has one."""
     declared = Declaration(slug="pip", state_fields={"screen": "public"})

@@ -70,8 +70,23 @@ const EVENT = "pinecall.event";
 // agent hears no event, and one sent before it was lost (a page that said which page it is as the
 // conversation opened, at the moment it opened, was never heard).
 const SNAPSHOT = "pinecall.snapshot";
+// The call's log as its participant reads it: each entry of the public projection.
+const LOG = "pinecall.log";
 // How long an event waits for the agent to listen before it is sent all the same.
 const HEARD_WITHIN_MS = 8000;
+
+/** The `tools` attribute: {"lookUpOrder": "Looking up your order"}, the words a page shows while that tool runs. */
+function toolWordsOf(attribute) {
+  if (!attribute) return {};
+  try {
+    const read = JSON.parse(attribute);
+    if (!read || typeof read !== "object" || Array.isArray(read)) return {};
+    return Object.fromEntries(Object.entries(read).filter(([, words]) => typeof words === "string" && words.trim() !== ""));
+  } catch {
+    console.warn("pinecall-widget: tools is no JSON object of a tool's name and its words; the dots stay");
+    return {};
+  }
+}
 // Default gateway: the origin that served this file, or Pinecall's when served from the CDN.
 const SERVED_FROM = new URL(import.meta.url).origin;
 const A_GATEWAY = SERVED_FROM.includes("jsdelivr.net") ? "https://cloud.pinecall.io" : SERVED_FROM;
@@ -176,6 +191,7 @@ class PinecallWidget extends HTMLElement {
     // Present means on, unless the value is "false".
     this.autostart = this.hasAttribute("autostart") && this.getAttribute("autostart") !== "false";
     this.kept = new Kept(this.agent, this.getAttribute("history") !== "off");
+    this.toolWords = toolWordsOf(this.getAttribute("tools"));
     this.openKey = `pinecall-widget:open:${this.agent}`;
     this.shadowRoot.innerHTML = TEMPLATE;
     this.$ = (selector) => this.shadowRoot.querySelector(selector);
@@ -619,6 +635,7 @@ class PinecallWidget extends HTMLElement {
     });
     room.on(RoomEvent.DataReceived, (payload, _from, _kind, topic) => {
       if (topic === UI) this.ui(payload);
+      if (topic === LOG) this.logged(payload);
       if (topic === SNAPSHOT) this.onListening();
     });
     // LiveKit reconnects on its own when the network blinks: the conversation goes on. Only a room
@@ -764,6 +781,19 @@ class PinecallWidget extends HTMLElement {
   // ── what the agent shows ───────────────────────────────────────────────────────
 
   /** Something the agent sent on pinecall.ui: a card for the conversation, a form filled, or the cart kept. */
+  /** An entry of the call's log: a tool the page has words for says them where the dots are, while it runs. */
+  logged(payload) {
+    let entry;
+    try {
+      entry = JSON.parse(new TextDecoder().decode(payload));
+    } catch {
+      return;
+    }
+    if (entry?.type !== "tool.call") return;
+    const words = this.toolWords[entry.data?.name];
+    if (words) this.lines.working(words);
+  }
+
   ui(payload) {
     let data;
     try {
