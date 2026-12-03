@@ -16,8 +16,8 @@ require_relative "client/observe"
 require_relative "client/rest"
 
 module Pinecall
-  # A connection to the Pinecall gateway: one socket, its agents, log reads, and a search for a call
-  # it serves. `Pinecall::Agent` is built on top of it.
+  # A connection to the Pinecall gateway: one socket, its agents, log reads, and what it asks of a call
+  # it serves: a search, the state it carries on, a reading of its conversation. `Pinecall::Agent` is built on top of it.
   #
   #     pc = Pinecall::Client.new(url: "https://cloud.pinecall.io", api_key: ENV.fetch("PINECALL_KEY"))
   #     agent = pc.agent("clinica-norte", tools: [])
@@ -162,6 +162,18 @@ module Pinecall
       input = k.nil? ? { query: } : { query:, k: }
       answer = Rest.post(Endpoints.lookup(@url, call), { tool: "search", input: }, api_key: @api_key, env: @env)
       answer.dig(:output, :chunks) || []
+    end
+
+    # The agent's state as the call this one carries on ended, for a call this client serves; empty for a
+    # call of its own.
+    def carried_state(call)
+      Rest.get(Endpoints.carried(@url, call), api_key: @api_key, env: @env)&.dig(:state) || {}
+    end
+
+    # A model's reading of a call this client serves, its carried conversations included: `{ data: }`, or
+    # `data` nil with `refused` and `message`. `asked` is `{ schema:, instructions:, model: }`.
+    def extract_conversation(call, asked)
+      Rest.post(Endpoints.extract(@url, call), asked, api_key: @api_key, env: @env) || {}
     end
 
     # ── used by agents ───────────────────────────────────────────────────────

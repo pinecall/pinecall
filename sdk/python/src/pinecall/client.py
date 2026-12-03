@@ -1,4 +1,4 @@
-"""`Client`: one socket to the gateway, the agents held on it, leaving, and a search for a call."""
+"""`Client`: one socket to the gateway, the agents held on it, leaving, and a call's doors."""
 
 import asyncio
 import contextlib
@@ -13,7 +13,14 @@ import httpx
 from pinecall._agent_socket import ANSWER_WITHIN_S, AgentSocket, Role, Tool
 from pinecall._calls import Call
 from pinecall._connection import Backoff, Connection, Handlers
-from pinecall._endpoints import hold_audio_url, knowledge_url, lookup_url, signed
+from pinecall._endpoints import (
+    carried_url,
+    extract_url,
+    hold_audio_url,
+    knowledge_url,
+    lookup_url,
+    signed,
+)
 from pinecall._listeners import AnyListener, Listener, Listeners
 from pinecall._version import __version__
 from pinecall.errors import NotConnected, PinecallError, Refused, WireError
@@ -229,6 +236,26 @@ class Client:
             raise Refused(str(answered.status_code), detail_of(answered))
         chunks = typing.cast("list[dict[str, str | None]]", answered.json()["output"]["chunks"])
         return [Found(str(one["path"]), one.get("heading"), str(one["text"])) for one in chunks]
+
+    # ── a conversation it serves ──
+
+    async def carried_state(self, call: str) -> JsonObject:
+        """The agent's state as the call this one carries on ended; empty for a call of its own."""
+        async with httpx.AsyncClient() as http:
+            answered = await http.get(carried_url(self.url, call), headers=signed(*self._signing))
+        if answered.is_error:
+            raise Refused(str(answered.status_code), detail_of(answered))
+        return typing.cast("JsonObject", answered.json()["state"])
+
+    async def extract_conversation(self, call: str, asked: JsonObject) -> JsonObject:
+        """A model's reading of a call it serves: `{data}`, or `data` None and what `refused` it."""
+        async with httpx.AsyncClient() as http:
+            answered = await http.post(
+                extract_url(self.url, call), json=asked, headers=signed(*self._signing)
+            )
+        if answered.is_error:
+            raise Refused(str(answered.status_code), detail_of(answered))
+        return typing.cast("JsonObject", answered.json())
 
     # ── the hold melody ──
 

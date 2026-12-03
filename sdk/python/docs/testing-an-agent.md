@@ -35,7 +35,9 @@ agent has finished answering it. It needs no plugin: a plain `def test_…` driv
 | `call.tool("free_slots", day="Tuesday")` | the model calls a tool. Returns the `tool.result` the agent sent back: `output`, or `error` |
 | `call.said("Tuesday works for me")` | the caller said something |
 | `call.fact("agenda.changed", {"slots": []})` | a fact from your backend; `source="participant"` for a browser |
-| `call.ended()` | the call is over, `on_end` runs |
+| `call.ended()` | the call is over, `on_end` runs, and what it wrote is sent before `call.done` |
+| `pc.carries(id_, state)` | the state the written call `id_` carries on from the contact's last conversation (`medium="text"`), restored before `on_call` |
+| `pc.reads({"data": {…}})` | what every `conversation.extract` answers, or a refusal: `{"data": None, "refused": "QuotaExceeded", "message": "…"}`; `pc.read` is what was asked, `(call, asked)` each |
 | `pc.call_attached(state, id_=)` | a call handed over mid-conversation: no `on_call`, the state the gateway kept, the whole prompt sent |
 | `pc.finds(Found(path, heading, text), …)` | what every search answers with; `pc.searched` is what was asked, `(call, query, k)` each |
 

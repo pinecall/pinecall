@@ -18,6 +18,12 @@ module Pinecall
       # `POST /v1/calls/{id}/lookup`: a platform tool run for one call this app serves.
       def lookup(base, call) = door(base, "/v1/calls/#{CGI.escape(call)}/lookup")
 
+      # `GET /v1/calls/{id}/carried`: the agent's state as the call this one carries on ended.
+      def carried(base, call) = door(base, "/v1/calls/#{CGI.escape(call)}/carried")
+
+      # `POST /v1/calls/{id}/extract`: a model's reading of the call's conversation, into a schema.
+      def extract(base, call) = door(base, "/v1/calls/#{CGI.escape(call)}/extract")
+
       def door(base, path, websocket: false)
         url = URI.parse(base)
         secure = %w[https wss].include?(url.scheme)

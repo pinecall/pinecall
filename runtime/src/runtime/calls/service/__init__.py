@@ -51,6 +51,8 @@ from runtime.calls.service.openings import (
     list_carried,
     opening_of,
     read_carried,
+    read_carried_state,
+    read_conversation,
     read_declaration,
     read_whole,
 )
@@ -127,6 +129,8 @@ __all__ = [
     "move_logs",
     "opening_of",
     "read_carried",
+    "read_carried_state",
+    "read_conversation",
     "read_declaration",
     "read_finished",
     "read_for_key",

@@ -125,7 +125,7 @@ leaves, and a call whose caller had already gone, is the reaper's.
 
 The reaper looks every minute. A call in a room with no **agent** left in it, quiet five minutes,
 is ended as `drained` and its room taken down. A written call no process serves is ended as
-`timeout` once quiet as long as its endpoint waits: five minutes for a chat, two hours for WhatsApp.
+`timeout` once quiet as long as its endpoint waits: five minutes for a chat, WhatsApp, SMS, Messenger and Instagram, two hours for an email.
 A parked call is handed, at the look, to a process that took its agent since, if the gateways'
 word of it was lost; and it is ended as `app_detached` once two minutes have passed with none. A
 call another gateway sealed, or one that was erased, stops counting in `concurrent_calls` on the

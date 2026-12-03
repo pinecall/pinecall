@@ -62,7 +62,8 @@ a directory earns its place there by having a line in that table (§13).
 | `accepts.ts` | the `events` a class declares: which outside facts it takes, and from whom |
 | `harness.ts` | `ownJudge({ name, asks, … })` and `ownPersona({ name, goal, style, … })`, each refused by sentence when wrong; `judges({ on, own })` and `personas({ on, own })`, the two lists the declaration carries, two of one name refused; `rosterIn(exported, file)` is the callers a `test/personas.ts` holds (every `ownPersona` it exports, told by the mark `ownPersona` leaves, and its `on`), and `testedWith(ctor, roster, file)` gives them to the class read beside it, refusing one that names its callers too; `harnessOf(ctor)` is the class's judges and those callers, as the declaration sends them — the callers of a class that still names them (`namesItsCallers`) when it has no file |
 | `view.ts` | `@view(Draw)` / `@view(Draw, "Cliente")`: the panel the class draws beside a conversation, and `viewOf`. `Who` is the conversation it is drawn about — `{ agent, contact, call }` |
-| `lifecycle.ts` | the hooks as a type (`onCall`, `onEnd`, `onMemory`, `onEvent`) and `runHook`, which authors their writes |
+| `lifecycle.ts` | the hooks as a type (`onCall`, `onEnd`, `onMemory`, `onEvent`), the `Conversation` `onEnd` is handed, and `runHook`, which authors their writes |
+| `schemas.ts` | what a model reads words into: `jsonSchemaOf`, `Parses`, `ExtractOptions`, `ExtractRefused`, and `readAnswer`, the one reading of the gateway's answer that a flow's `step.extract` and `conversation.extract` share |
 
 ### `src/views/` — JSX that renders to text
 
@@ -91,6 +92,7 @@ a directory earns its place there by having a line in that table (§13).
 |---|---|
 | `client.ts` | `Pinecall`: one socket, the agents on it, `observe`/`history` over any log the key can read, and `search(call, query, k)` — one search of the bases the agent reads, run by the gateway for a call this client serves (`POST /v1/calls/{call}/lookup`), answered as `Found[]`. `env: "production"` names production for a person's key; a server's token needs none |
 | `published.ts` | what an agent publishes for pages, pushes as its base, and plays while a tool runs (`holdAudio`, `uploadHoldAudio`: `GET` · `PUT /v1/agents/{slug}/hold-audio`, the class's own file shipped by its hash): `recordLines` (`POST /v1/agents/{slug}/lines`, answered as the wire's `RecordedLine`s, camel-cased), `publish` (`PUT /v1/agents/{slug}/public/{name}`) and `pushKnowledge` (`PUT /v1/knowledge/{base}`, what `pinecall docs push` sends); `Pinecall.recordLines`, `.publish` and `.pushKnowledge` call them |
+| `conversation.ts` | what an agent's process reads of a call it serves: `carriedState` (`GET /v1/calls/{call}/carried`) and `extractConversation` (`POST /v1/calls/{call}/extract`), answered as the wire's `CarriedState` and `Extracted`; `Pinecall.carriedState` and `.extractConversation` call them |
 | `app-work.ts` | a voice app's flows over HTTP, `/v1/apps/{app}/…`: `takeWork` (the long poll), `declareSchedules`, `sendEvent`, `eventHeard`, `startRun`, `writeStep`, `readRun`, `runsOf`, `endRun`, `cancelRun`; not exported from the client's index, `runtime/flows.ts` is its reader |
 | `staged.ts` | `stagedAs`: a live call told to run on another agent's stages, `POST /v1/calls/{call}/stages` with `{agent}`; answers the status |
 | `visitors.ts` | `visitorTicket` and `visitorCode`: a visitor's seat and a visitor's code asked of the gateway with the key (`POST /v1/tokens`, `POST /v1/codes`), answered as the gateway answered, for the page `serve start` serves |
@@ -119,6 +121,8 @@ a directory earns its place there by having a line in that table (§13).
 | `handoff.ts` | a team of agents one call passes between (`Team`, each class with its slug): `transfersOf` is the `transfer_to_<class>` tool an agent is offered for each teammate that declares what it `takes`, `teamTools` every tool such a call may open (each member's own and the transfers, declared once per agent since the gateway keeps a call's tools as its agent declared them; a name two members declare is refused), `MOST_PASSES` how many times one call is passed; `answeredBy` is who serves a call whose line's `answers` is a function (`Answering`): its choice when it is of the team and came within `ANSWERED_WITHIN_MS`, else the agent the line is bound to, with why |
 | `once-served.ts` | `served`: after every connect, the class's declared base and melody pushed once per process, then `static onServe` run with its `Serve` |
 | `call-line.ts` | a call as a hook is handed it (`hookCall`) and as the class reads it (`callLine`), off the client's call; `dataOf`, a logged value as an object |
+| `conversation.ts` | what a call's hooks are handed of its conversation: `conversationOf`, the `Conversation` `onEnd` gets, whose `extract` the gateway answers (`POST /v1/calls/{call}/extract`), and `carriedOf`, the state a written call carries on from the contact's last conversation with the agent (`GET /v1/calls/{call}/carried`), which `start` restores before `onCall` |
+| `hooked.ts` | a hook run so that one that throws fails its own call, said as `hook.failed`, and never the process |
 | `declared-hold.ts` | the hold melody a class declares (`hold`): the file beside the class named by its sha256 in the declaration (`holdConfigOf`), and uploaded once the agent registers unless the gateway's `source_sha256` says it holds that file (`uploadDeclaredHold`) |
 | `declared-docs.ts` | the folder a class declares as its base (`docs`): `agents/<slug>/docs/` read as the base keeps its paths, and pushed once per process when the agent registers, before `onServe`; nothing for a class that declares none, or an empty folder |
 | `recall.ts` | a `memory.ops` entry → the words this call has been told about the caller, which is what `remembers()` answers from |
@@ -180,6 +184,7 @@ Beside `src/`:
 | `EventSpec` / `EventDecl` | `agent/accepts.ts` | `name`, `from: ("app"|"participant")[]` |
 | `EventMeta` | `agent/accepts.ts` | `source`, `identity?`, `seq` — the log's seq of the `event.received` entry |
 | `Call` (hook) | `agent/lifecycle.ts` | `id`, `contact`, `from?`, `channel?`, `medium?` |
+| `Conversation` | `agent/lifecycle.ts` | a `Call`, and `extract(schema, { instructions?, model? })` |
 | `MemoryOp` | `agent/lifecycle.ts` | `op: "remember"|"forget"`, `key`, `value?` |
 
 ### The call

@@ -47,6 +47,16 @@ def lookup_url(base: str, call: str) -> str:
     return door_at(base, f"/v1/calls/{quote(call, safe='')}/lookup")
 
 
+def carried_url(base: str, call: str) -> str:
+    """`GET /v1/calls/{id}/carried`: the agent's state as the call this one carries on ended."""
+    return door_at(base, f"/v1/calls/{quote(call, safe='')}/carried")
+
+
+def extract_url(base: str, call: str) -> str:
+    """`POST /v1/calls/{id}/extract`: a model's reading of the call's conversation, by a schema."""
+    return door_at(base, f"/v1/calls/{quote(call, safe='')}/extract")
+
+
 def door_at(base: str, path: str, *, websocket: bool = False) -> str:
     """The door's URL under the base, its scheme the socket's or the request's."""
     parts = urlsplit(base)

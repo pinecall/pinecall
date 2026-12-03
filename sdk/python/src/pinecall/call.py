@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
-from typing import TypeVar, cast
+from typing import TypeVar, cast, overload
 
 from pinecall import _answers
 from pinecall._answers import Answer, Attended, Transferred, Waiting
@@ -11,6 +11,7 @@ from pinecall._asking import Asked
 from pinecall._calls import interruptible, noted
 from pinecall._room import History, Participant, Room, Seat, Turn
 from pinecall._rules import WRITTEN
+from pinecall._schemas import ModelT, asked_of, read_answer
 from pinecall.client import Found
 from pinecall.errors import PinecallError
 from pinecall.tasks import Task
@@ -49,9 +50,13 @@ TRANSFERRED_WITHIN_S = 90.0
 A_MOMENT_S = 15.0
 
 NO_GATEWAY_TO_SEARCH = "this call cannot search: no gateway is serving it"
+NO_GATEWAY_TO_READ = "this conversation cannot be read: no gateway is serving it"
 
 # A search the gateway runs for this call.
 Searching = Callable[[str, int | None], Awaitable[list[Found]]]
+
+# A model's reading the gateway runs for this call: what it is asked, and what it answered.
+Extracting = Callable[[JsonObject], Awaitable[JsonObject]]
 
 # How the call sends a command: its type and its data.
 Send = Callable[[str, WireModel], None]
@@ -313,6 +318,58 @@ class CallWorld:
         else:
             return False
         return True
+
+
+class Conversation(CallWorld):
+    """The call as `on_end` is handed it: all a `CallWorld` is, and a model's reading of it."""
+
+    def __init__(
+        self,
+        line: CallLine,
+        send: Send | None = None,
+        searching: Searching | None = None,
+        loop: asyncio.AbstractEventLoop | None = None,
+        extracting: Extracting | None = None,
+    ) -> None:
+        """A call on `line`, read by `extracting`; with none, one no model can read."""
+        super().__init__(line, send, searching, loop)
+        self._extracting = extracting
+
+    @overload
+    async def extract(
+        self, schema: type[ModelT], *, instructions: str | None = None, model: str | None = None
+    ) -> ModelT: ...
+    @overload
+    async def extract(
+        self, schema: JsonObject, *, instructions: str | None = None, model: str | None = None
+    ) -> JsonObject: ...
+    async def extract(
+        self,
+        schema: type[ModelT] | JsonObject,
+        *,
+        instructions: str | None = None,
+        model: str | None = None,
+    ) -> ModelT | JsonObject:
+        """Have a model read the conversation, the ones it carried on included, into an object.
+
+        ```python
+        interest = await conversation.extract(Interest, instructions="Interest in one property.")
+        ```
+
+        The request counts as one written turn of the org.
+
+        Args:
+            schema: a pydantic model (the answer is read into it) or a JSON Schema of an object.
+            instructions: what to look for beside the schema: "Why they wrote, not a greeting."
+            model: the model that reads, as `vendor/model`; unsaid, the platform's own.
+
+        Raises:
+            ExtractRefused: nothing read it: no key ran the model, no messages were left, or it
+                would not answer by the schema.
+        """
+        if self._extracting is None:
+            raise PinecallError(NO_GATEWAY_TO_READ)
+        return read_answer(await self._extracting(asked_of(schema, instructions, model)), schema)
 
 
 def nowhere(*_: object) -> None:

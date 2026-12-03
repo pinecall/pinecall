@@ -50,4 +50,22 @@ module Pinecall
   # The socket is not connected.
   class NotConnected < Error
   end
+
+  # A model read nothing into the schema: no key ran it, no messages were left, or it would not answer.
+  # Raised by a flow's `step.extract` and by `conversation.extract`.
+  class ExtractRefused < Error
+    attr_reader :refused
+
+    def initialize(refused, message)
+      super(message)
+      @refused = refused
+    end
+
+    # The object the gateway's answer to a reading carries; raises when it carries none.
+    def self.data_of(answered)
+      return answered[:data] if answered[:data].is_a?(Hash)
+
+      raise new(answered[:refused] || "unanswered", answered[:message] || "nothing read")
+    end
+  end
 end

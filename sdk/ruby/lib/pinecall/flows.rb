@@ -34,15 +34,8 @@ module Pinecall
     # The function asked for another step than its journal holds there: its code changed.
     class Changed < Error; end
 
-    # A model read nothing into the schema: no key ran it, no messages were left, or it would not answer.
-    class ExtractRefused < Error
-      attr_reader :refused
-
-      def initialize(refused, message)
-        super(message)
-        @refused = refused
-      end
-    end
+    # `step.extract` raises it, as `conversation.extract` does.
+    ExtractRefused = Pinecall::ExtractRefused
 
     # Thrown to leave the function where it waits: not an error.
     class Parked < StandardError; end
@@ -195,10 +188,7 @@ module Pinecall
       # object, `model:` is `vendor/model` (unsaid, the platform's own). The request counts as one written turn of
       # the org, and what it spent is listed in its usage under the app.
       def extract(text, schema, instructions: nil, model: nil)
-        said = waited("extract", { text:, schema:, instructions:, model: }.compact) || {}
-        raise ExtractRefused.new(said[:refused] || "unanswered", said[:message] || "nothing read") unless said[:data].is_a?(Hash)
-
-        said[:data]
+        ExtractRefused.data_of(waited("extract", { text:, schema:, instructions:, model: }.compact) || {})
       end
 
       # Wait for an event of the app whose data has what `match` names; nil when it gave up.

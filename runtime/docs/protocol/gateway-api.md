@@ -160,17 +160,24 @@ asked by the worker sent into the room of a call whose worker went away, before 
 and its tools' calls and answers, and where its log's count stands; `410` when the room holds an agent
 already or no caller, when another worker took the call up at the same moment, or while a gateway is
 sealing it; `409` for a call that never started or has ended. That worker sends `taken_up`
-with its seal, and the seal of the worker the call was taken from is answered `410`. `/lookup` is
-the one exception: the agent's own process searches its knowledge on a call it serves (the
-framework's `knowledge.search`), whoever opened the call, so it takes the org's `app` key in the
-call's environment, and the fleet's. What the
+with its seal, and the seal of the worker the call was taken from is answered `410`. `/lookup`,
+`/carried` and `/extract` are the exceptions: the agent's own process asks them of a call it serves,
+whoever opened it, so they take the org's `app` key in the call's environment, and the fleet's.
+`/lookup` searches the agent's knowledge (the framework's `knowledge.search`). `GET /carried` answers
+`{state}`, the agent's state as the call this one carries on ended (empty for a call of its own, or
+one that carries on another agent's), which the SDK opens a written call on before its start hook.
+`POST /extract {schema, instructions?, model?}` has a model read the call's conversation, the calls it
+carried on included, into the object the JSON Schema says, as a flow's `extract` step does
+([flows.md](flows.md)): it answers `{data}`, or `{data: null, refused, message}`, and what the model
+spent is metered as one written turn, under the agent as its app, `onEnd` as its flow and the call as
+its run; an end hook asks it before the seal, and a sealed call answers `409`. What the
 gateway writes on a log itself — `call.ringing`, `call.dialing`, `call.attached`,
 `call.claimed`, `call.summary`, `call.score`, `evals.spent`, `memory.ops`, `docs.sources`,
 `log.gap`, `log.caught_up` — is refused `403` at
 every append endpoint, the fleet's included: the summary and the score are the gateway's own words.
 `POST /v1/calls/{call}/done` is a worker's session saying the app held by the call ran its end hook (the
 app's `call.done`) and what it wrote was sent: the seal that waits for the app, up to `END_HOOK_WAITED_S`
-(3 s), and only for an app that said `says_done` when it registered, then writes `call.score`.
+(30 s), and only for an app that said `says_done` when it registered, then writes `call.score`.
 The two entries the gateway reads back to end a call, `call.started` and `call.ended`, are read where
 they are sent, at `/events`, at `/entries` and on its WebSocket: one that does not fit its shape
 (a `call.started` with no `caller`, for one: `null` is an answer, absent is not) is refused `400`

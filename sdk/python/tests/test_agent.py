@@ -6,7 +6,7 @@ from typing import Literal
 import pytest
 from typing_extensions import override
 
-from pinecall import Agent, CallLine, CallWorld, PinecallError, render
+from pinecall import Agent, CallLine, CallWorld, Conversation, PinecallError, render
 from pinecall.client import Found
 
 
@@ -60,7 +60,7 @@ class Recepcion(Agent):
         self.stage = "book"
 
     @override
-    async def on_end(self, call: CallWorld) -> None:
+    async def on_end(self, conversation: Conversation) -> None:
         """Note that it ended."""
         self.ended = True
 

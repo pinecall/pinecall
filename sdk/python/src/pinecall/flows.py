@@ -8,11 +8,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal, TypeVar, cast
 
 import httpx
-from pydantic import BaseModel
 
 from pinecall import _app_work, _config
 from pinecall._app_work import AppDoor, KeptRun, StepKind
-from pinecall._step_answers import Called, ExtractRefused, Templated, Texted, templated_of
+from pinecall._schemas import ModelT, asked_of, read_answer
+from pinecall._step_answers import Called, Templated, Texted, templated_of
 from pinecall.errors import DeclarationRefused, PinecallError
 from pinecall.wire._names import Json, JsonObject
 
@@ -26,9 +26,6 @@ WAITING = ("ready", "sleeping", "waiting", "calling")
 
 Body = Callable[[JsonObject, "Step"], Awaitable[object]]
 """The body of a flow: `async def`, of what started it and its steps."""
-
-
-ModelT = TypeVar("ModelT", bound=BaseModel)
 
 
 class StepUnwritten(PinecallError):
@@ -256,21 +253,8 @@ class Step:
         turn of the org, listed in its usage under the app. ExtractRefused when nothing
         read it: no key ran the model, no messages were left, or it answered not.
         """
-        shape = (
-            schema if isinstance(schema, dict) else cast("JsonObject", schema.model_json_schema())
-        )
-        asked: JsonObject = {"text": text, "schema": shape}
-        if instructions is not None:
-            asked["instructions"] = instructions
-        if model is not None:
-            asked["model"] = model
-        said = cast("JsonObject", await self._waited("extract", asked) or {})
-        data = said.get("data")
-        if not isinstance(data, dict):
-            raise ExtractRefused(
-                str(said.get("refused") or "unanswered"), str(said.get("message") or "nothing read")
-            )
-        return cast("JsonObject", data) if isinstance(schema, dict) else schema.model_validate(data)
+        asked: JsonObject = {"text": text, **asked_of(schema, instructions, model)}
+        return read_answer(cast("JsonObject", await self._waited("extract", asked) or {}), schema)
 
     async def wait_for(
         self, event: str, *, match: JsonObject | None = None, within: str | None = None

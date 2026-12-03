@@ -51,17 +51,18 @@ src/pinecall/
   blocks.py                  the prompt as four named blocks in two regions: `Line`, `render`, `show_prompt`
   _view.py                   the Jinja view beside the class, rendered with the state in scope, tidied
   panels.py                  the console's panel beside a conversation: `@panel`, `Who`, `Drawing` and its nodes
-  client.py                  `Client`: one socket, the agents on it, drain, the stop, `search` for a call
+  client.py                  `Client`: one socket, the agents on it, drain, the stop, a call's doors: `search`, `carried_state`, `extract_conversation`
   _connection.py             the socket: the key at the door, full-jitter backoff, a ping, 1008 not retried, frames in order
   _agent_socket.py           one agent on the socket: register then configure, one tool.result per tool.call, dev asks
   _calls.py                  one live call as the app holds it, and the book of them
   _listeners.py              who is listening for what; a listener's failure said, never raised
   _endpoints.py              the gateway's doors from one base URL, and the key as a Bearer header
-  call.py                    `CallWorld`: the call's line, room and turns, a verb per command; `Line`, `CallLine`
+  call.py                    `CallWorld`: the call's line, room and turns, a verb per command; `Line`, `CallLine`; `Conversation`, a `CallWorld` with `extract`
   _answers.py                what a verb that waits answers: `Answer`, settled by its entry, its ceiling, or the end
   _room.py                   who is in the room, a seat's two verbs, the turns
   bridge.py                  `mount`: one instance per call, its jobs in order, the state and only the blocks that moved
   _live.py                   one served call as the bridge holds it: its instance and class, what was sent, its jobs
+  _conversation.py           what the bridge hands a call of its conversation: the state a written call carries on, the gateway's reading
   _sending.py                what is sent for a call: the blocks and tools that moved, the state with its screen
   _passing.py                what a tool call does: a task given, the screen moved, the call passed, a tool run
   tasks.py                   `task(...)`, `GetEmail`, `GetPhone`, `GetName`: what a tool asks the caller for
@@ -72,6 +73,7 @@ src/pinecall/
   app.py                     `voice_app(...)`: lines, rules, silence, `on`, `cron`, the page, what it adds to each agent
   _cron.py                   a flow on a cron as `app.cron` declares it: the expression's shape, once per flow
   flows.py                   `@flow(...)`: a function that outlives a call, its steps against the run's journal
+  _schemas.py                what a model reads words into: the JSON Schema it is asked by, `ExtractRefused`, the answer read; a flow's `step.extract` and `conversation.extract` share it
   _app_work.py               the app's doors at the gateway: what it is owed, its runs and steps, a call's new stages
   _flow_loop.py              the loop an app keeps: its schedules declared, events to their handlers and flows, runs a stretch further
   testing.py                 `Gateway`: a gateway that is not there, for ring 0, from a plain `def test_…`
@@ -153,6 +155,7 @@ translation; the rows land with the code they describe.
 | a `Promise` per waiting verb | a `Thread::Queue` per waiting verb, popped with a ceiling | an `Answer`: a `concurrent.futures.Future` an `async def` awaits and a `def` waits for with `.result()` | A tool is either, and the same verb must serve both; the future is thread-safe and the loop settles it. |
 | `this.call`, set by the bridge | `call`, a method that raises outside a call | `call`, a property that raises outside one; `serving(call)` hands it | It never reads as a field, and a test hands an instance its call in one line. |
 | the hooks, `async` | `on_call`, `on_end`, `on_event`, `on_memory` | the same four, each a `def` or an `async def`, under `hook:<name>` | A hook that reads your CRM may well be async; one that writes two fields need not be. |
+| `onEnd(conversation)`, a `Conversation`: the hook's call spread with `extract` | none yet | `on_end(conversation)`, a `Conversation`: a `CallWorld` subclass the bridge builds every call's world as, `extract` an `async def` | `self.call` and the hook's argument stay one object, as they are for every hook; the type says `CallWorld` everywhere but `on_end`. |
 | `inOrder`, a promise chain per call | a thread per call running its jobs | an `asyncio.Queue` per call and one task draining it | The opening, an outside event and the end of one call never overlap, which is what makes `call.cause` mean anything. Tool calls are not queued: they run side by side, as in both. |
 | `onMemory`, declared and never called | `on_memory`, declared and never called | `on_memory(ops, call)`, called after a `memory.ops` re-renders the view | The hook says what it is for; here it is. |
 | `src/serve/` — `main(argv, io)` | `Pinecall::Serve.main(argv, out:, err:, env:, input:, signals:)` | `pinecall.serve.main(argv, out=, err=, env=)`, run as `python -m pinecall.serve` | One CLI for every language: it never loads a class, so each SDK ships the entry that does and no executable. |
@@ -226,8 +229,10 @@ class and the socket.
 1. **At mount** — the class's tools and its declaration (the layout, `uses_knowledge`, the
    fields' visibility, the events it accepts, the panel's name) go to `client.agent`. Nothing is
    sent until `connect`.
-2. **`call.started`** → a fresh instance, sealed, handed its `CallWorld`; every job of the call
-   runs one at a time on a task of its own. `on_call` runs; `call.started.state` — the state a
+2. **`call.started`** → a fresh instance, sealed, handed its `Conversation`; every job of the call
+   runs one at a time on a task of its own. A written call (`medium` text) asks the gateway for the
+   state it carries on (`GET /v1/calls/{call}/carried`), applied before `on_call`, which writes over
+   it; a failed ask is one warning. `on_call` runs; `call.started.state` — the state a
    golden, a persona or `?state=` asked for — is applied after the hook so it is not overwritten,
    and before the first render so the model never reads a state the call was not in.
 3. **The opening send** — `prompt.set` for each block that says something and `tools.set`, then
@@ -253,7 +258,8 @@ class and the socket.
    the model's turn while the recall runs, and `remembers` answers from what it brought. The ops
    then go to `on_memory`.
 8. **`call.ended`** → nothing renders for the call any more; `on_end` runs with the log still
-   open, so a farewell line lands.
+   open, so a farewell line lands; what it wrote is sent as one `state.set` with no cause (the wire
+   has no kind for it), then `call.done`.
 9. **`call.attached`** → a call handed to this process mid-conversation: an instance restored to
    the state the gateway kept, no `on_call`, the whole prompt sent. A call already served here
    keeps its instance and sends its whole prompt again.

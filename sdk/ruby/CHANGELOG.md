@@ -4,6 +4,19 @@ Every change a person using this gem would notice. The format is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version numbers and tags are the
 maintainer's call.
 
+## [Unreleased]
+- **`on_end(conversation)` reads the conversation.** `conversation.extract(schema, instructions:, model:)` has a model
+  read the whole conversation, the earlier ones it carried on included, into the JSON Schema of an object
+  (`POST /v1/calls/{call}/extract`), as a flow's `step.extract` reads words, and raises `Pinecall::ExtractRefused` when
+  nothing could read it (`Flow::ExtractRefused` names the same class). The conversation answers everything the call
+  did. What `on_end` writes to the state is sent before `call.done`, so it lands on the call's last state; the gateway
+  now waits up to 30 s for it.
+- **A written call opens where the contact's last conversation with the agent left it.** The bridge asks
+  `GET /v1/calls/{call}/carried` as a written call opens and restores that state before `on_call`, which writes over
+  it; a state the opener asked for still wins over both. A chat (WhatsApp, SMS, Messenger, Instagram) now closes after
+  five quiet minutes, an email after two hours. `Testing::Gateway` takes `call_started(medium:)`, `carries` and
+  `reads`. Needs a gateway at this release.
+
 ## [0.11.57] — an app's flows run on a cron, a flow writes on WhatsApp inside the 24 hours, and the web chat says what the agent is doing (2026-12-02)
 - **`app.cron("*/15 * * * *", flow)`: a flow on a schedule.** Five fields read in the app's `timezone` (UTC without
   one); each run's input is `{ at:, cron: }`. The process declares the app's whole set when its flow loop starts and

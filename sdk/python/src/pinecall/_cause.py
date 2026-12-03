@@ -6,7 +6,8 @@ from pinecall import _author
 from pinecall.call import CallWorld
 from pinecall.wire.parts import StateCause, StateCauseEvent, StateCauseHook, StateCauseTool
 
-# The hooks whose writes the wire names; `on_end` writes after the call is over, and none is sent.
+# The hooks whose writes the wire names; `on_end`'s are sent with no cause: the wire has no kind
+# for it.
 HOOKS: dict[str, Literal["on_call", "on_memory"]] = {"on_call": "on_call", "on_memory": "on_memory"}
 
 

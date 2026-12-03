@@ -43,8 +43,17 @@ export interface Searched {
   k: number | undefined;
 }
 
-// The only HTTP endpoint: knowledge search, answered with scripted chunks.
+// The HTTP endpoints, each answered with what the test scripted: knowledge search, the state a call
+// carries on, and a model's reading of a conversation.
 const LOOKUP = /^\/v1\/calls\/([^/]+)\/lookup$/;
+const CARRIED = /^\/v1\/calls\/([^/]+)\/carried$/;
+const EXTRACT = /^\/v1\/calls\/([^/]+)\/extract$/;
+
+/** A reading a call's hook asked for: the call, and the body it sent. */
+export interface Read {
+  call: string;
+  asked: Record<string, unknown>;
+}
 
 /**
  * A fake gateway with no sessions, store or model. It numbers entries, answers the commands the
@@ -54,6 +63,10 @@ export class FakeGateway {
   readonly received: Received[] = [];
   /** Every search made through this gateway, in order. */
   readonly searched: Searched[] = [];
+  /** Every reading of a conversation asked of this gateway, in order. */
+  readonly read: Read[] = [];
+  readonly #carried = new Map<string, Record<string, unknown>>();
+  #reading: Record<string, unknown> = { data: null, refused: "UpstreamError", message: "nothing scripted" };
   readonly #http: Server;
   readonly #server: WebSocketServer;
   #found: Scripted[] = [];
@@ -119,6 +132,16 @@ export class FakeGateway {
     return entry;
   }
 
+  /** Set the state the call carries on from the conversation before it. */
+  carries(call: string, state: Record<string, unknown>): void {
+    this.#carried.set(call, state);
+  }
+
+  /** Set what every reading of a conversation answers: the object, or `{ data: null, refused, message }`. */
+  reads(answer: Record<string, unknown>): void {
+    this.#reading = answer;
+  }
+
   /** Set the chunks (best first) that subsequent searches return. */
   finds(chunks: Scripted[]): void {
     this.#found = chunks;
@@ -156,8 +179,9 @@ export class FakeGateway {
   }
 
   async #answerHttp(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    const call = LOOKUP.exec(request.url ?? "")?.[1];
-    if (request.method !== "POST" || call === undefined) {
+    const path = request.url ?? "";
+    const [looked, carried, read] = [LOOKUP.exec(path)?.[1], CARRIED.exec(path)?.[1], EXTRACT.exec(path)?.[1]];
+    if (looked === undefined && carried === undefined && read === undefined) {
       response.writeHead(404).end();
       return;
     }
@@ -165,12 +189,18 @@ export class FakeGateway {
       response.writeHead(401, { "content-type": "application/json" }).end(JSON.stringify({ detail: "this door takes an API key" }));
       return;
     }
+    const answer = (body: unknown): void => void response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
+    if (carried !== undefined) return answer({ state: this.#carried.get(decodeURIComponent(carried)) ?? {} });
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(chunk as Buffer);
-    const { input } = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { input: { query: string; k?: number } };
-    this.searched.push({ call: decodeURIComponent(call), query: input.query, k: input.k });
-    const found = input.k === undefined ? this.#found : this.#found.slice(0, input.k);
-    response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ output: { chunks: found }, took_ms: 1 }));
+    const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+    if (read !== undefined) {
+      this.read.push({ call: decodeURIComponent(read), asked: body });
+      return answer(this.#reading);
+    }
+    const input = body["input"] as { query: string; k?: number };
+    this.searched.push({ call: decodeURIComponent(looked ?? ""), query: input.query, k: input.k });
+    answer({ output: { chunks: input.k === undefined ? this.#found : this.#found.slice(0, input.k) }, took_ms: 1 });
   }
 
   #accept(socket: WebSocket): void {

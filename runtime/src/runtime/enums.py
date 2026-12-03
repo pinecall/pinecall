@@ -39,6 +39,13 @@ class Channel(StrEnum):
         """Whether a contact writes to an address on it, message by message, and is answered there."""
         return self in (Channel.whatsapp, Channel.sms, Channel.email, Channel.messenger, Channel.instagram)
 
+    # A chat closes soon after its contact goes quiet, so its end hook and its judges run while it is
+    # fresh; an email is answered slower. The next message opens a call that carries this one on.
+    @property
+    def waits_s(self) -> float:
+        """How long a thread on it waits for its contact's next message before it is over."""
+        return 2 * 60 * 60.0 if self is Channel.email else 5 * 60.0
+
     @property
     def is_by_meta_id(self) -> bool:
         """Whether its contact is an id Meta gives them on one account (a PSID, an IGSID), never a phone number."""

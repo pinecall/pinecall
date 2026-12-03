@@ -12,6 +12,7 @@ from pinecall._harness import own_persona as own_persona
 from pinecall._harness import personas as personas
 from pinecall._opening import improvise as improvise
 from pinecall._opening import words as words
+from pinecall._schemas import ExtractRefused as ExtractRefused
 from pinecall._state import Change as Change
 from pinecall._state import state as state
 from pinecall._tools import tool as tool
@@ -28,6 +29,7 @@ from pinecall.blocks import render as render
 from pinecall.blocks import show_prompt as show_prompt
 from pinecall.call import CallLine as CallLine
 from pinecall.call import CallWorld as CallWorld
+from pinecall.call import Conversation as Conversation
 from pinecall.call import Line as Line
 from pinecall.client import Client as Client
 from pinecall.errors import DeclarationRefused as DeclarationRefused
@@ -40,7 +42,6 @@ from pinecall.errors import ToolFailed as ToolFailed
 from pinecall.errors import UnauthoredWrite as UnauthoredWrite
 from pinecall.errors import WireError as WireError
 from pinecall.flows import Called as Called
-from pinecall.flows import ExtractRefused as ExtractRefused
 from pinecall.flows import Flow as Flow
 from pinecall.flows import FlowChanged as FlowChanged
 from pinecall.flows import Step as Step
@@ -70,6 +71,7 @@ __all__ = [
     "Called",
     "Change",
     "Client",
+    "Conversation",
     "DeclarationRefused",
     "DevRefused",
     "Drawing",

@@ -5,7 +5,7 @@ import type { CallWorld } from "../call/call.js";
 import type { Camel } from "../wire/codec.js";
 import type { StateCause } from "../wire/defs.js";
 
-// The hooks whose writes the wire names; `onEnd` writes after the call is over, and none is sent.
+// The hooks whose writes the wire names; `onEnd`'s are sent with no cause, as the wire has no kind for it.
 const HOOKS: Record<string, "on_call" | "on_memory"> = { onCall: "on_call", onMemory: "on_memory" };
 
 /**

@@ -68,7 +68,11 @@ class Gateway(Client):
         """Every search asked of it: the call, the query, and `k`."""
         self.errors: list[Exception] = []
         """What failed with nobody waiting for it."""
+        self.read: list[tuple[str, JsonObject]] = []
+        """Every reading of a conversation asked of it: the call, and what it asked."""
         self._found: list[Found] = []
+        self._carried: dict[str, JsonObject] = {}
+        self._reading: JsonObject = {"data": None, "refused": "UpstreamError"}
         self._mounted: list[Mounted] = []
         self._seq = itertools.count(1)
         self._loop = asyncio.new_event_loop()
@@ -104,6 +108,19 @@ class Gateway(Client):
     def finds(self, *chunks: Found) -> Self:
         """The chunks every search answers with."""
         self._found = list(chunks)
+        return self
+
+    def carries(self, call: str, state: JsonObject) -> Self:
+        """The state the written call `call` carries on from the contact's last conversation."""
+        self._carried[call] = state
+        return self
+
+    def reads(self, answer: JsonObject) -> Self:
+        """What every reading of a conversation answers: `{"data": {…}}`, or a refusal.
+
+        A refusal is `{"data": None, "refused": "QuotaExceeded", "message": "…"}`.
+        """
+        self._reading = answer
         return self
 
     def call_started(
@@ -206,6 +223,17 @@ class Gateway(Client):
         """Record the search, and answer with the chunks it finds."""
         self.searched.append((call, query, k))
         return list(self._found)
+
+    @override
+    async def carried_state(self, call: str) -> JsonObject:
+        """The state set for the call with `carries`; empty when none was."""
+        return dict(self._carried.get(call, {}))
+
+    @override
+    async def extract_conversation(self, call: str, asked: JsonObject) -> JsonObject:
+        """Record the reading, and answer what `reads` set."""
+        self.read.append((call, asked))
+        return dict(self._reading)
 
     @override
     def send(self, type_: str, agent: str, call: str | None, data: WireModel, id_: str) -> None:

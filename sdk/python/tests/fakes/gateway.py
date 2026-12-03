@@ -1,4 +1,4 @@
-"""A gateway that is not there: a real socket and a lookup door on 127.0.0.1, for the tests."""
+"""A gateway that is not there: a real socket and a call's doors on 127.0.0.1, for the tests."""
 
 import asyncio
 import itertools
@@ -30,6 +30,11 @@ class FakeGateway:
         self.received: list[dict[str, object]] = []
         self.searched: list[dict[str, object]] = []
         self.chunks: list[dict[str, object]] = []
+        self.carried: dict[str, dict[str, object]] = {}
+        """The state each call carries on from the conversation before it."""
+        self.reading: dict[str, object] = {"data": None, "refused": "Upstream", "message": "unset"}
+        """What every reading of a conversation answers."""
+        self.read: list[dict[str, object]] = []
         self.headers: list[dict[str, str]] = []
         self.logs: dict[str, list[dict[str, object]]] = {}
         self.resumed_from: list[str | None] = []
@@ -45,6 +50,8 @@ class FakeGateway:
         app = web.Application()
         app.router.add_get("/v1/apps", self._apps_socket)
         app.router.add_post("/v1/calls/{call}/lookup", self._lookup)
+        app.router.add_get("/v1/calls/{call}/carried", self._carried)
+        app.router.add_post("/v1/calls/{call}/extract", self._extract)
         app.router.add_get("/v1/calls/{call}/events", self._log)
         self._runner = web.AppRunner(app)
         await self._runner.setup()
@@ -162,6 +169,17 @@ class FakeGateway:
             return web.json_response({"detail": "that key opens nothing here"}, status=403)
         self.searched.append(await request.json() | {"call": request.match_info["call"]})
         return web.json_response({"output": {"chunks": self.chunks}})
+
+    async def _carried(self, request: web.Request) -> web.Response:
+        if request.headers.get("authorization") != f"Bearer {KEY}":
+            return web.json_response({"detail": "that key opens nothing here"}, status=403)
+        return web.json_response({"state": self.carried.get(request.match_info["call"], {})})
+
+    async def _extract(self, request: web.Request) -> web.Response:
+        if request.headers.get("authorization") != f"Bearer {KEY}":
+            return web.json_response({"detail": "that key opens nothing here"}, status=403)
+        self.read.append(await request.json() | {"call": request.match_info["call"]})
+        return web.json_response(self.reading)
 
     # A page as JSON, or the entries after the cursor as server-sent events and then a drop.
     async def _log(self, request: web.Request) -> web.StreamResponse:

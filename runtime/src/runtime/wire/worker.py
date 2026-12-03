@@ -494,6 +494,12 @@ class LookupResponse(WireModel):
     took_ms: float
 
 
+class CarriedState(WireModel):
+    """The agent's state as the call this one carries on ended; empty for a call of its own."""
+
+    state: dict[str, Any]
+
+
 class RememberResponse(WireModel):
     """How many memory operations a call produced, and how long remembering took."""
 

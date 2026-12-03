@@ -68,7 +68,7 @@ async def test_an_app_that_never_answers_costs_the_call_the_bound_and_no_more(
     gateway: Gateway, tenant: Tenant, agent: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     async with holding(gateway, tenant, agent, says_done=True), a_hung_up_call(gateway, tenant, agent) as call:
-        lines = lines_of(await sealed_log(gateway, tenant, call))
+        lines = lines_of(await sealed_log(gateway, tenant, call, within_s=END_HOOK_WAITED_S + WITHIN_S))
     assert lines[-1] == "call.score" and "call.summary" in lines
     assert f"call {call}: its app did not say its end hook ran within {END_HOOK_WAITED_S:g} s" in caplog.text
 

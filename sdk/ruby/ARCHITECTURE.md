@@ -36,7 +36,7 @@ one the person typed.
 ```
 lib/pinecall.rb              the door: what a stranger who types `require "pinecall"` may reach
 lib/pinecall/
-  version.rb errors.rb       the version, written once; one error root, five words
+  version.rb errors.rb       the version, written once; one error root and the errors under it, `ExtractRefused` the one both extracts raise
   reading.rb                 the state as something you can ask questions of by name, this caller included
   agent.rb                   the base class: config, state, tools, the four hooks, this call
   agent/author.rb            who is writing right now — `Fiber[]`, per call, never a global
@@ -56,9 +56,11 @@ lib/pinecall/
   call_world.rb              the live call as the class holds it: its verbs, and the entries folded in
   call_world/room.rb         who is in the room, a seat's two verbs, the turns
   call_world/answers.rb      what a verb waits for and what it gets: a transfer, a supervisor, a search
+  conversation.rb            `Pinecall::Conversation`, what `on_end` is handed: the call, and `extract`
   bridge.rb                  `mount`: one instance per call, and the sync that sends what changed
   bridge/screened.rb         a call's screen as the bridge keeps it: drawn, public, moved by the turns
   bridge/passing.rb          what a tool call does: a task given, the screen moved, the call passed or routed
+  bridge/conversation.rb     the state a written call carries on, and `on_end` run with its conversation, its writes sent
   tasks.rb                   `Pinecall::Task`, `Pinecall.task`, `GetEmail` · `GetPhone` · `GetName`
   asking.rb                  a tool that stops to ask, on its own thread, and the answer that lets it go on
   screen.rb                  `Pinecall.part`, the screen a class draws, its scenes and `show_screen`
@@ -75,7 +77,7 @@ lib/pinecall/
   serve/viewing.rb           `view.render`, the one console verb an agent's own process answers
   serve/app.rb               the project's `app.rb`: loaded after its agents, `serve app`, each agent held with it
   serve/paged.rb             the app's page on this machine: its folder, its config, the visitor's ticket passed on
-  client.rb                  `Pinecall::Client`: one socket, the agents on it, observe · history
+  client.rb                  `Pinecall::Client`: one socket, the agents on it, observe · history, a call's carried state and reading
   client/connection.rb       the WS: the key at the door, backoff on the way back, a ping
   client/agent.rb            one agent from the app's side: registration, tool calls, listeners
   client/call.rb             one live call as the app holds it, and the book of them
@@ -83,7 +85,7 @@ lib/pinecall/
   client/observe.rb          reading a log: one page, and the stream after it
   client/rest.rb             one JSON request at a REST door, and the refusal as the gateway wrote it
   client/app_work.rb         the app's doors at the gateway: what it is owed, its runs and steps, a call's stages
-  client/endpoints.rb        one base URL, its four doors: the apps' socket, two logs, a call's lookup
+  client/endpoints.rb        one base URL, its doors: the apps' socket, two logs, a call's lookup, carried state and reading
   testing.rb                 a gateway that is not there — what ring 0 mounts against
 sig/                         the public surface as RBS. `rake rbs` is part of the gate
 ../../examples/ruby/brightside_dental/   the TypeScript example in Ruby, in the CLI's layout: loaded by `rake examples`
@@ -115,6 +117,8 @@ gives that TypeScript does not, or what it takes away.
 | a `Promise` per waiting verb, settled by the entry that answers it | a `Thread::Queue` per waiting verb (`CallWorld::Waiting`), popped with a ceiling | The tool that asked runs on its own thread, so blocking it is the honest shape: `transfer` returns when the log says how it went, or at 90 s. |
 | `searching(query, k)` handed by the bridge, `pc.search` over `POST /v1/calls/{id}/lookup` | the same lambda, `Client#search` over the same door | The search is the gateway's for the call in hand; the class only asks. |
 | `call.started.state` applied by `connect.ts` between `onCall` and the first render | the same, in `Bridge.start` | The state a call opens in is the wire's: whoever opened the call asked for it, and both SDKs apply it at the same moment. |
+| `carriedOf` (`GET /v1/calls/{id}/carried`) restored before `onCall` on a written call | `Bridge.carried_of`, `Client#carried_state`, the same moment in `Bridge.start` | The same door and the same order: the carried state, then the hook, then the opener's state. |
+| `Conversation extends Call`, built by `conversationOf` | `Conversation < SimpleDelegator` over the `CallWorld`, built in `Bridge.ended` | Ruby forwards every verb of the call by delegation instead of spreading an object; `extract` takes the JSON Schema hash, as `step.extract` does, since there is no zod to convert. |
 | `this.remembers("médico habitual")` inside `render()` | `remembers?("médico habitual")` in the template | The same question, asked of the runtime's answer, in each language's own punctuation. Neither prints the fact: a fact reaches the model as a `recall` tool result, in the history, and the view only branches on it. |
 | `Blocks = { blocks }`; the layout is `Block[]` in send order | `Blocks = Data.define(:blocks, :history)`, `Block = Data.define(:name, :region, :text)` | Ruby keeps the history on the same value, because `pinecall prompt` prints it between the regions and a `collapse` is the one thing the app knows about the turns. |
 | `src/serve/` — `main(argv, io)`, `start` and `prompt`, spawned by the CLI | `Pinecall::Serve.main(argv, out:, err:, env:, input:, signals:)`, the same two verbs, spawned by the same CLI through `ruby -r pinecall -e` | One CLI for every language: it never loads a class, so each SDK ships the entry that does and no executable. |
@@ -235,7 +239,9 @@ The call ending answers every verb still waiting (`the call ended before it was 
 
 1. **At mount** — one **probe** instance is built, read for its tools and its config, and thrown
    away. `client.agent(slug, options)` declares it. Nothing is sent until `connect`.
-2. **`call.started`** → a fresh instance, `seal`ed, given its `CallWorld`; `on_call` runs;
+2. **`call.started`** → a fresh instance, `seal`ed, given its `CallWorld`; on a written call
+   (`medium: "text"`) the state the contact's last conversation with the agent left
+   (`GET /v1/calls/{id}/carried`) is merged in, a failure said on stderr and gone on from; `on_call` runs;
    `call.started.state` — the state a golden, a persona or `?state=` asked for — is applied after
    the hook so it is not overwritten, before the first render so the model never reads a state
    the call was not in. What the class logs is forwarded from before the hook, so a `log` in
@@ -246,7 +252,7 @@ The call ending answers every verb still waiting (`the call ended before it was 
 4. **On every change** — `state.set` with the field that moved and who made the write, as the wire's
    `StateCause`: the tool and the model's id for its call, the outside fact (its name and the seq of
    its entry), or the hook (`on_call`, `on_memory`); then `sync`. A write the wire has no word for
-   (a restore) says nothing.
+   (a restore, `on_end`) says nothing.
 5. **`sync`** renders every block and compares each against what **this call** was last sent:
    `prompt.set <name>` only for a block whose text differs (a block never sent counts as empty, so
    an empty one costs nothing), `tools.set` only if the visible list differs. Re-sending identical
@@ -265,9 +271,11 @@ The call ending answers every verb still waiting (`the call ended before it was 
    **The view again** — on the caller's turn (the view answers the turn being taken), on
    `call.claimed` (the caller can see the page), and on `memory.ops`, whose recalled facts become
    what `remembers?` answers from: none of them is a state change, so nothing else would render.
-8. **`call.ended`** → nothing may render for this call any more; `on_end` runs, and the log stays
-   open one hook longer so a farewell line still lands; then the bridge sends `call.done`, which the
-   gateway's seal waits for (three seconds at most) before it closes the call's log to lines.
+8. **`call.ended`** → nothing may render for this call any more; `on_end` runs with a
+   `Conversation` (`extract` is `POST /v1/calls/{id}/extract`), and the log stays open one hook longer
+   so a farewell line still lands; what the hook wrote goes up as one `state.set` with no cause; then
+   the bridge sends `call.done`, which the gateway's seal waits for (thirty seconds at most) before it
+   closes the call's log to lines.
 9. **`call.attached`** → a call handed to this process mid-conversation (another process drained
    or died, or the gateway restarted): a sealed instance is `restore`d to the state the gateway
    kept, no `on_call` runs, and the whole prompt and the tools are sent. A call this process
@@ -291,8 +299,9 @@ no CLI. It knows the wire (`lib/pinecall/wire/`) and `websocket-driver`.
   three; `env` names the world in `pinecall-env`, on the socket and on a REST request alike. Neither
   the client nor its connection prints the key: `inspect` says the door and the agents, since a log
   line or an exception prints what `inspect` says.
-- **One REST door of its own:** `client.search(call, query, k:)`, the gateway's lookup for a call
-  this client serves, through `Client::Rest`; a refusal comes back as `Refused` carrying the
+- **Three REST doors of its own, each for a call this client serves:** `client.search(call, query, k:)`,
+  the gateway's lookup; `client.carried_state(call)`, the state it carries on; and
+  `client.extract_conversation(call, asked)`, a model's reading of its conversation; through `Client::Rest`; a refusal comes back as `Refused` carrying the
   gateway's own `detail`. The org's bases, memory and keys are the one CLI's verbs.
 - **Leaving.** `drain` asks every agent to drain and waits for the tools running, up to 30 s;
   a stop from the org (`error` coded `stopped`, for no agent) closes the socket for good and goes

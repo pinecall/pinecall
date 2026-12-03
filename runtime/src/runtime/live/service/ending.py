@@ -44,9 +44,10 @@ NOBODY_CLAIMED = "no org ever claimed this call: there was nobody's panel to jud
 # What a hang-up waits for the one model call that writes memory, unless the settings say.
 REMEMBER_BUDGET_S = 8.0
 # How long a seal waits for the app that holds the call to say its end hook ran (call.done), when the
-# app says it will: what the hook logs lands only before `call.score`, which seals the log. An app
-# that never answers costs the call this much and no more.
-END_HOOK_WAITED_S = 3.0
+# app says it will: what the hook logs and writes lands only before `call.score`, which seals the log.
+# Long enough for a hook that asks a model to read the conversation; an app that never answers costs
+# the call this much and no more.
+END_HOOK_WAITED_S = 30.0
 
 
 # A call the platform ends for nobody (its worker went away, its dial was refused) has no session

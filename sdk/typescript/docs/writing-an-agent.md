@@ -326,17 +326,26 @@ override async onCall(call: Call) {   // a call started; writes here are authore
   if (this.patient) this.stage = "choose";
 }
 
-override onEnd(call: Call) {          // a line logged here still lands, though the call is over
-  this.log("outcome", { stage: this.stage });
+override async onEnd(conversation: Conversation) {   // the call is over; a line logged or a field written here still lands
+  const { reason } = await conversation.extract(z.object({ reason: z.string() }), { instructions: "Why they called." });
+  this.log("outcome", { stage: this.stage, reason });
 }
 
 override onEvent(name: string, data: Record<string, unknown>, meta: EventMeta) {}   // an accepted outside fact
 override onMemory(ops: MemoryOp[], call: Call) {}   // memory read or written: each op's `op` and `facts`
 ```
 
-After `onEnd` the SDK sends `call.done`, and the gateway waits for it, up to three seconds, before it seals
-the call: a log is closed to lines once sealed, so a line `onEnd` logs later than that is refused, and the
-gateway's journal names it.
+`onEnd` is handed the call and `conversation.extract(schema, { instructions?, model? })`: a model reads the
+whole conversation, the earlier ones it carried on included, into the zod object (or JSON Schema) you give,
+the same reading as a flow's `step.extract`, counted as one written turn; it throws `ExtractRefused` when
+nothing could read it. What `onEnd` writes is sent before the SDK says `call.done`, and the gateway waits
+for that word, up to thirty seconds, before it seals the call: a log is closed once sealed, so a line
+logged or a field written later than that is refused, and the gateway's journal names it.
+
+A written conversation (WhatsApp, SMS, Messenger, Instagram, an email, the web chat) closes when its contact
+goes quiet, five minutes on a chat and two hours on an email, and the contact's next message opens a call that
+carries it on: its turns, and the agent's state as that call ended, which the SDK restores before `onCall`
+(`GET /v1/calls/{call}/carried`). `onCall` writes over it, and a state the opener asked for over both.
 
 A hook that throws fails its call and no other: the call's log gets a `hook.failed` line naming the
 hook (and the event, for `onEvent`) and the error, stderr one line, and the call goes on with what the

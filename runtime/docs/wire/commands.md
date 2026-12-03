@@ -140,7 +140,7 @@ Lands in the log as: `call.dialing`.
 
 ### `call.done`
 
-The app's end hook ran and everything it wrote was sent: the call may be sealed. The gateway seals a call with the app that holds it after `call.ended`, and a log is closed to appends once sealed, so a line the hook logs lands only if it is written first: the seal waits for this command, up to `END_HOOK_WAITED_S` (3 s), when the app said `says_done` at registration. A call sealed already has nothing to wait: the command is dropped, with no error.
+The app's end hook ran and everything it wrote was sent: the call may be sealed. The gateway seals a call with the app that holds it after `call.ended`, and a log is closed to appends once sealed, so a line the hook logs lands only if it is written first: the seal waits for this command, up to `END_HOOK_WAITED_S` (30 s), when the app said `says_done` at registration. A call sealed already has nothing to wait: the command is dropped, with no error.
 
 Lands in the log as: nothing.
 

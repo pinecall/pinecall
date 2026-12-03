@@ -120,8 +120,8 @@ module Pinecall
     # A call started.
     def on_call(call) = nil
 
-    # The call ended.
-    def on_end(call) = nil
+    # The call ended, with the conversation to read: what it writes lands on the call's last state.
+    def on_end(conversation) = nil
 
     # A declared external event arrived.
     def on_event(name, data, meta) = nil

@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Mapping, Sequence
 from dataclasses import dataclass
 
 from pinecall import (
@@ -22,6 +22,7 @@ from pinecall._agent_socket import AgentSocket, Tool
 from pinecall._calls import Call
 from pinecall._cause import cause_of
 from pinecall._config import slug_of
+from pinecall._conversation import carried_of, extracting, open_on
 from pinecall._failures import hooked
 from pinecall._handoff import ROUTED, Answering, Team, answered_by, team_tools
 from pinecall._live import Live
@@ -30,7 +31,7 @@ from pinecall._screened import scene_tools, screen_declared, screens, turned, un
 from pinecall._sending import line_of, recalled, searching, state_of, synced
 from pinecall.agent import Agent, EventMeta, LastCall
 from pinecall.blocks import LAYOUT
-from pinecall.call import CallWorld
+from pinecall.call import Conversation
 from pinecall.client import Client
 from pinecall.screen import TASK_GIVE
 from pinecall.tasks import Task
@@ -100,9 +101,9 @@ def mount(  # noqa: PLR0913 - one keyword for each thing a voice app adds to its
     )
 
     def serve(call: Call) -> Live:
-        world = CallWorld(
+        world = Conversation(
             line_of(call), lambda type_, data: held.command(type_, call.id, data),
-            searching(client, call), loop,
+            searching(client, call), loop, extracting(client, call),
         )  # fmt: skip
         asking = _asking.Asking(tasks)
         agent = cls().seal()
@@ -119,7 +120,8 @@ def mount(  # noqa: PLR0913 - one keyword for each thing a voice app adds to its
     def started(event: WireModel, call: Call | None) -> None:
         if isinstance(event, CallStarted) and call is not None:
             served = serve(call)
-            served.jobs.put_nowait(lambda: opening(served, event.state, answers))
+            carried = asyncio.ensure_future(carried_of(client, call))
+            served.jobs.put_nowait(lambda: opening(served, event.state, answers, carried))
 
     def attached(event: WireModel, call: Call | None) -> None:
         if not isinstance(event, CallAttached) or call is None:
@@ -216,10 +218,16 @@ async def work(served: Live) -> None:
             served.busy = False
 
 
-# The line chooses while the caller hears its greeting. The state the opener asked for is applied
-# after on_call, which would overwrite it, and before the first render; one prompt, not one a field.
-async def opening(served: Live, state: JsonObject | None, answers: Answering | None) -> None:
-    """Choose who serves, run `on_call`, open in the state asked for, send it all, then follow."""
+# The line chooses while the caller hears its greeting. The state a written call carries on is
+# applied before on_call, which writes over it; the state the opener asked for after on_call, which
+# would overwrite it, and before the first render; one prompt, not one a field.
+async def opening(
+    served: Live,
+    state: JsonObject | None,
+    answers: Answering | None,
+    carried: Awaitable[JsonObject | None],
+) -> None:
+    """Choose who serves, open on what it carries on, run `on_call`, then the state asked for."""
     if answers is not None and served.team is not None:
         first = await answered_by(answers, line_of(served.call), served.cls, served.team)
         if first.agent is not served.cls or first.why is not None:
@@ -228,6 +236,9 @@ async def opening(served: Live, state: JsonObject | None, answers: Answering | N
         if first.agent is not served.cls:
             served.stops.pop("log", lambda: None)()
             become(served, first.agent)
+    before = await carried
+    if before:
+        open_on(served.agent, before, served.call.id)
     author = _author.hook("on_call")
     await hooked(served.call, "on_call", _running.run(author, served.agent.on_call, served.world))
     wrote = any(change.author == author for change in served.agent.changes())
@@ -259,11 +270,15 @@ async def resent(served: Live) -> None:
 
 
 async def finished(served: Live) -> None:
-    """Stop rendering; `on_end` runs with the log still open, so a farewell line lands."""
+    """Stop rendering; run `on_end` with the log open, send what it wrote, then `call.done`."""
     for kind in ("state", "entries"):
         served.stops.pop(kind, lambda: None)()
-    ending = _running.run(_author.hook("on_end"), served.agent.on_end, served.world)
-    await hooked(served.call, "on_end", ending)
+    author = _author.hook("on_end")
+    await hooked(served.call, "on_end", _running.run(author, served.agent.on_end, served.world))
+    # What on_end wrote is the state the contact's next conversation carries on, sent before the
+    # seal; the wire has no cause kind for it.
+    if any(change.author == author for change in served.agent.changes()):
+        served.call.set_state(state_of(served))
     served.stops.pop("log", lambda: None)()
     served.agent.serving(None)
     # After every line the hook logged, whether it ran or raised: the gateway seals the call on this

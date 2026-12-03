@@ -14,7 +14,7 @@ import type { HoldDeclaration } from "./melody.js";
 import type { Ending, Opening } from "./opening.js";
 import type { EventDeclarations, EventMeta } from "./accepts.js";
 import { declaredStateOf, type Visibility } from "./visibility.js";
-import type { Call, MemoryOp } from "./lifecycle.js";
+import type { Call, Conversation, MemoryOp } from "./lifecycle.js";
 import { collapse, restore, snapshot, type LastCall, type Snapshot } from "./state.js";
 import type { Serve } from "./served.js";
 
@@ -262,8 +262,8 @@ export class Agent {
     return undefined;
   }
 
-  /** Called when the call ends. */
-  onEnd(_call: Call): unknown {
+  /** Called when the call ends, with the conversation to read: what it writes lands on the call's last state. */
+  onEnd(_conversation: Conversation): unknown {
     return undefined;
   }
 

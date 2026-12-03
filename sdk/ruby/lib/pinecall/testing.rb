@@ -85,6 +85,9 @@ module Pinecall
         @errors = []
         @found = []
         @searched = []
+        @carried = {}
+        @reading = { data: nil, refused: "UpstreamError", message: "nothing scripted" }
+        @read = []
       end
 
       # The chunks every search of this gateway answers with: `{ path:, heading:, text: }`.
@@ -100,6 +103,31 @@ module Pinecall
       def search(call, query, k: nil)
         @searched << { call:, query:, k: }
         @found
+      end
+
+      # The state `call` carries on from the contact's conversation before it, as `GET /v1/calls/{call}/carried`
+      # answers a written call.
+      def carries(call, state)
+        @carried[call] = state
+        self
+      end
+
+      # What every reading of a conversation answers: `{ data: { … } }`, or `{ data: nil, refused:, message: }`.
+      def reads(answer)
+        @reading = answer
+        self
+      end
+
+      # Every reading of a conversation asked of this gateway, in order: `{ call:, asked: }`.
+      attr_reader :read
+
+      # Same signature as `Pinecall::Client#carried_state`.
+      def carried_state(call) = @carried.fetch(call, {})
+
+      # Same signature as `Pinecall::Client#extract_conversation`.
+      def extract_conversation(call, asked)
+        @read << { call:, asked: }
+        @reading
       end
 
       def sdk = "pinecall-ruby-testing/#{VERSION}"
@@ -131,11 +159,13 @@ module Pinecall
       attr_reader :errors
 
       # Start a call and return its `Fake` handle; `state:` is the state its opener asked for,
-      # `today:` the day a golden pinned (YYYY-MM-DD), `metadata:` what a token opened it with.
+      # `today:` the day a golden pinned (YYYY-MM-DD), `metadata:` what a token opened it with, `medium:`
+      # spoken (`voice`) or written (`text`), unsaid as from a gateway that does not say.
       def call_started(id: nil, channel: "web", direction: "inbound", from: "+34600000000", to: "+34910000000",
-                       caller: nil, state: nil, today: nil, metadata: nil)
+                       caller: nil, state: nil, today: nil, metadata: nil, medium: nil)
         id ||= "CA_#{next_seq}"
         started = { channel:, direction:, from:, to:, caller:, started_at: Time.now.to_f }
+        started = started.merge(medium:) unless medium.nil?
         started = started.merge(state:) unless state.nil?
         started = started.merge(today:) unless today.nil?
         started = started.merge(metadata:) unless metadata.nil?

@@ -6,7 +6,8 @@ import { Agent } from "../../src/agent/agent.js";
 import { DeclarationRefused } from "../../src/agent/tools.js";
 import { z } from "zod";
 
-import { advance, cancelled, ExtractRefused, flow, secondsOf, started, StepUnwritten, type Called, type Templated, type Texted } from "../../src/runtime/flows.js";
+import { ExtractRefused } from "../../src/agent/schemas.js";
+import { advance, cancelled, flow, secondsOf, started, StepUnwritten, type Called, type Templated, type Texted } from "../../src/runtime/flows.js";
 
 import { KeptApp } from "./kept/gateway.js";
 

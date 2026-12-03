@@ -2,6 +2,7 @@
 
 require_relative "bridge/screened"
 require_relative "bridge/passing"
+require_relative "bridge/conversation"
 
 module Pinecall
   # Mounts an agent class on a client, with one instance per call. The only module that knows
@@ -102,7 +103,7 @@ module Pinecall
       serve = { client:, last:, tasks:, team:, rules:, draws: }
       agent.on("call.started") { |started, call| start(klass, live, call, serve, started[:state], answers) }
       agent.on("call.attached") { |data, call| attached(klass, live, call, serve, data.dig(:started, :state)) }
-      agent.on("call.ended") { |_data, call| finish(live, call) }
+      agent.on("call.ended") { |_data, call| finish(live, call, client) }
       Mounted.new(slug: name, agent:, options:, live:)
     end
 
@@ -175,14 +176,16 @@ module Pinecall
     end
 
     # Build the instance and run `on_call` before listening, so the first prompt is sent once
-    # rather than once per field. The state the opener asked for (`call.started.state`) is applied
-    # after the hook, which would overwrite it, and before the first render. The log is open from the
-    # hook on: a line `on_call` writes is the call's.
+    # rather than once per field. The state a written call carries on is applied before the hook, which
+    # writes over it; the state the opener asked for (`call.started.state`) after the hook, over both, and
+    # before the first render. The log is open from the hook on: a line `on_call` writes is the call's.
     def start(klass, live, call, serve, opened_in, answers)
       serving = served(klass, live, call, serve)
       serving.later do
         routed(serving, call, answers) unless answers.nil? || serving.team.nil?
         instance = serving.agent
+        carried = carried_of(serve[:client], call)
+        open_on(instance, carried, call) unless carried.nil?
         hooked(serving, call, :on_call, serving.world)
         serving.opened_in = opened_in
         instance.start_in(opened_in) unless opened_in.nil?
@@ -279,15 +282,15 @@ module Pinecall
       end
     end
 
-    # Stop rendering and reading entries; the log stays open until `on_end` has run.
-    def finish(live, call)
+    # Stop rendering and reading entries; the log stays open until `on_end` has run and what it wrote is sent.
+    def finish(live, call, client)
       serving = live.delete(call.id)
       return if serving.nil?
 
       serving.asking.abandon
       serving.stops.values_at(:state, :entries).compact.each(&:call)
       serving.later do
-        hooked(serving, call, :on_end, serving.world)
+        ended(serving, call, client)
         serving.stops[:log]&.call
         # After every line the hook logged, whether it ran or raised: the gateway seals the call on this
         # word, and a line sent after the seal is refused.

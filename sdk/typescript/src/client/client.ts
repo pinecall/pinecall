@@ -6,6 +6,7 @@ import { type Camel, type CommandData, eventOf } from "../wire/codec.js";
 import { type Entry } from "../wire/envelope.js";
 import { type CommandType, type EventType } from "../wire/registry.js";
 import { type KnowledgeFile } from "../wire/agent-config.js";
+import { type Extracted } from "../wire/rest-conversation.js";
 import { type HoldAudio } from "../wire/rest-hold.js";
 import { type RecordedLine } from "../wire/rest-lines.js";
 import { type KnowledgePushed } from "../wire/rest-retrieval.js";
@@ -17,6 +18,7 @@ import { lookupUrl } from "./endpoints.js";
 import { PinecallError, frame } from "./frames.js";
 import { Listeners, asError, type AnyListener, type CamelEvent, type Listener } from "./listeners.js";
 import { history, observe, type LogTarget, type Observation, type Page, type ReadOptions } from "./observe.js";
+import { carriedState, extractConversation, type ConversationExtract } from "./conversation.js";
 import { holdAudio, publish, pushKnowledge, recordLines, uploadHoldAudio } from "./published.js";
 import { signed, type World } from "./signed.js";
 
@@ -275,6 +277,10 @@ export class Pinecall implements AgentGateway {
 
   /** What the agent plays while a tool runs, and the hash of the file that landed. */
   holdAudio = (agent: string): Promise<Camel<HoldAudio>> => holdAudio(this.#reading({}), agent);
+  /** The agent's state as the call this one carries on ended, for a call this client serves; empty for a call of its own. */
+  carriedState = (call: string): Promise<Record<string, unknown>> => carriedState(this.#reading({}), call);
+  /** A model's reading of a call this client serves, its carried conversations included; `data` null with the refusal. */
+  extractConversation = (call: string, asked: ConversationExtract): Promise<Extracted> => extractConversation(this.#reading({}), call, asked);
   /** The file the class declares as its melody, shipped by this process. */
   uploadHoldAudio = (agent: string, file: Uint8Array<ArrayBuffer>, name: string): Promise<Camel<HoldAudio>> => uploadHoldAudio(this.#reading({}), agent, file, name);
   /** Markdown files into a base by their paths, the base's other files kept: what `pinecall docs push` sends. */

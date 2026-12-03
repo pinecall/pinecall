@@ -21,13 +21,14 @@ from runtime.agents.declaration import (
     Voicemail,
 )
 from runtime.calls.context import CallContext, dump_context, read_context
+from runtime.calls.folds.state import reduce
 from runtime.calls.log.private import open_entries
 from runtime.calls.repository.entries import EntryRepository
 from runtime.calls.repository.facts import FactsRepository
 from runtime.calls.repository.openings import OpeningRepository
 from runtime.calls.repository.private import PrivateRepository
 from runtime.kit.crypto import Vault
-from runtime.kit.text import a_mapping, sha256_of
+from runtime.kit.text import JsonObject, a_mapping, sha256_of
 from runtime.providers.stage import Model, Voice
 from runtime.wire.base import Entry, WireModel
 from runtime.wire.declaration import HoldConfig, JudgesDeclared, MonitorDeclared, PersonasDeclared, WidgetLook
@@ -93,13 +94,36 @@ async def read_carried(session: AsyncSession, vault: Vault, call: str) -> str:
     carried = None if opening is None else opening.context.continues
     if carried is None:
         return ""
+    said = _write_turns(await list_carried(session, vault, carried))
+    return said if len(said) <= CARRIED_READ_AT_MOST else "…\n" + said[-CARRIED_READ_AT_MOST:]
+
+
+async def read_conversation(session: AsyncSession, vault: Vault, call: str) -> str:
+    """The call's turns and those of the calls it carried on, a line a turn, oldest first."""
+    return _write_turns(await list_carried(session, vault, call))
+
+
+# A contact who writes again is the same conversation to the agent: its state goes on where the last call
+# of the same agent left it. Another agent's state is none of this one's.
+async def read_carried_state(session: AsyncSession, vault: Vault, call: str) -> JsonObject:
+    """The agent's state as the call this one carries on ended; empty for a call of its own."""
+    opening = await opening_of(session, call)
+    carried = None if opening is None else opening.context.continues
+    if opening is None or carried is None:
+        return {}
+    earlier = await opening_of(session, carried)
+    if earlier is None or earlier.context.route.agent != opening.context.route.agent:
+        return {}
+    return dict(reduce(await read_whole(session, vault, carried)).app_state)
+
+
+def _write_turns(entries: Sequence[Entry]) -> str:
     lines: list[str] = []
-    for entry in await list_carried(session, vault, carried):
+    for entry in entries:
         text = entry.data.get("text")
         if entry.type in ("turn.user", "turn.agent") and isinstance(text, str) and text.strip():
             lines.append(f"{'Agent' if entry.type == 'turn.agent' else 'Contact'}: {text.strip()}")
-    said = "\n".join(lines)
-    return said if len(said) <= CARRIED_READ_AT_MOST else "…\n" + said[-CARRIED_READ_AT_MOST:]
+    return "\n".join(lines)
 
 
 # One way to read a log with what it sealed aside. Until 2026-11 there were two, eight lines apart:

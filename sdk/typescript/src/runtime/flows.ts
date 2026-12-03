@@ -3,7 +3,7 @@
 import { cancelRun, endRun, readRun, runsOf, startRun, writeStep, type AppDoor, type JournalStep, type KeptRun } from "../client/app-work.js";
 
 import type { Agent } from "../agent/agent.js";
-import { jsonSchemaOf } from "../agent/schemas.js";
+import { jsonSchemaOf, readAnswer, type Answered, type ExtractOptions, type Parses } from "../agent/schemas.js";
 import { DeclarationRefused } from "../agent/tools.js";
 
 type Ctor = new () => Agent;
@@ -62,30 +62,6 @@ export interface TemplateOptions {
   metadata?: Data;
   /** Try again when nothing was sent for a reason that may pass: `{ times: 3, every: "10m" }` is three tries, ten minutes apart. What comes back is the last try's answer. */
   retry?: { times: number; every: string };
-}
-
-/** A schema the answer is read by: a zod object, or anything that parses. */
-export interface Parses<T> {
-  parse(data: unknown): T;
-}
-
-/** What a model is asked to read with: what to look for, beside the schema, and the model. */
-export interface ExtractOptions {
-  /** What to look for, beside the schema: `"The person who asked, never the agency."` */
-  instructions?: string;
-  /** The model that reads, as `vendor/model`: `"google/gemini-3.5-flash-lite"`. Unsaid, the platform's own for written words. */
-  model?: string;
-}
-
-/** Thrown when a model could not read the words into the schema: no key runs it, the org's messages ran out, or it would not answer by the schema. */
-export class ExtractRefused extends Error {
-  override readonly name = "ExtractRefused";
-  constructor(
-    readonly refused: string,
-    message: string,
-  ) {
-    super(message);
-  }
 }
 
 /** What a call a flow places opens with. */
@@ -332,12 +308,9 @@ export async function advance(door: AppDoor, of: Flow, run: KeptRun, slugOf: (ag
     },
     // Over as it is answered: the model is asked once, and what it read is the journal's from then on.
     extract: async <T extends Data>(text: string, schema: Parses<T> | Data, options: ExtractOptions = {}): Promise<T> => {
-      const parser = typeof (schema as Partial<Parses<T>>).parse === "function" ? (schema as Parses<T>) : undefined;
-      const shape = jsonSchemaOf(schema);
       const told = Object.fromEntries(Object.entries({ instructions: options.instructions, model: options.model }).filter(([, value]) => value !== undefined));
-      const answered = ((await waited("extract", { text, schema: shape, ...told })) ?? {}) as Data;
-      if (answered["data"] === null || typeof answered["data"] !== "object") throw new ExtractRefused(String(answered["refused"] ?? "unanswered"), String(answered["message"] ?? "the model read nothing"));
-      return (parser === undefined ? answered["data"] : parser.parse(answered["data"])) as T;
+      const answered = ((await waited("extract", { text, schema: jsonSchemaOf(schema), ...told })) ?? {}) as Answered;
+      return readAnswer<T>(answered, schema);
     },
     waitFor: async (event, options = {}) => {
       const until = options.within === undefined ? {} : { until: new Date(Date.now() + secondsOf(options.within) * 1000).toISOString() };

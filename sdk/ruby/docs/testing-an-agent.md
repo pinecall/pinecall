@@ -31,13 +31,15 @@ every command the agent sent, and lets the test say what happened next.
 
 | you write | what happens |
 |---|---|
-| `gateway.call_started(from:, to:, channel:, direction:, caller:, metadata:, id:, state:)` | a call opens, `on_call` runs, then `state:` (what `call.started` carries when a golden or a persona opened it) is written over the hook's, and the first prompt goes out. Returns the handle |
+| `gateway.call_started(from:, to:, channel:, direction:, caller:, metadata:, id:, state:, medium:)` | a call opens, `on_call` runs, then `state:` (what `call.started` carries when a golden or a persona opened it) is written over the hook's, and the first prompt goes out. `medium: "text"` is a written call, which opens on the state `gateway.carries` set before `on_call` runs. Returns the handle |
 | `call.tool("free_slots", day: "Tuesday")` | the model calls a tool. Returns the whole `tool.result` the agent sent back: `{ call_id:, name:, output:, duration_s: }`, with `error:` in place of `output:` when the tool raised. What the tool returned is `[:output]`, as the model reads it |
 | `call.said("Tuesday works for me")` | the caller said something |
 | `call.fact("agenda.changed", { slots: [] })` | a fact from the tenant's backend. `from: "participant"` for a browser |
-| `call.ended` | the call is over, `on_end` runs |
+| `call.ended` | the call is over, `on_end` runs, and what it wrote is sent before `call.done` |
 | `gateway.call_attached(state:, id:)` | a call handed over mid-conversation: no `on_call`, the state the gateway kept, the whole prompt sent |
 | `gateway.finds({ path:, heading:, text: }, …)` | what every search answers with; `gateway.searched` is what was asked, `{ call:, query:, k: }` each |
+| `gateway.carries("CA_1", { passed: ["Nicolás"] })` | the state a written call `CA_1` carries on from the contact's conversation before it |
+| `gateway.reads({ data: { reason: "a cleaning" } })` | what every `conversation.extract` answers; `{ data: nil, refused:, message: }` is a refusal, and unscripted every reading is refused. `gateway.read` is what was asked, `{ call:, asked: { schema:, instructions:, model: } }` each |
 
 ## Asking what the agent said
 

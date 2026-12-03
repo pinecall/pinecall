@@ -209,7 +209,7 @@ agent.patient = row
 The author of a write is the tool's own name, and it rides `Fiber[]` rather than a global — so two
 calls being served at the same moment never read each other's. The log says it: each write is one
 `state.changed` entry whose `cause` names the tool and the model's id for its call, the outside fact
-that `on_event` was handling, or the hook (`on_call`, `on_memory`).
+that `on_event` was handling, or the hook (`on_call`, `on_memory`); what `on_end` writes names none.
 
 `visibility:` is `:public`, `:tenant` (the default, and the wire's) or `:pii`.
 
@@ -301,15 +301,32 @@ def on_call(call)                  # a call started. Writes here are authored by
   self.stage = :choose if patient
 end
 
-def on_end(call)  = log("outcome", { stage: })
+def on_end(conversation)           # the call is over; a line logged or a field written here still lands
+  reason = conversation.extract(REASON, instructions: "Why they called.")[:reason]
+  log("outcome", { stage:, reason: })
+end
+
 def on_event(name, data, meta)     # an outside fact this class declared with `accepts`
 def on_memory(ops, call)           # memory read or written: each op's :op and :facts
 ```
 
-`on_call` runs before the first render, so the model never reads a state the call was not in. After
-`on_end` the bridge sends `call.done`, and the gateway waits for it, up to three seconds, before it seals
-the call: a log is closed to lines once sealed, so a line `on_end` logs later than that is refused, and
-the gateway's journal names it.
+`on_call` runs before the first render, so the model never reads a state the call was not in.
+
+`on_end` is handed a `Pinecall::Conversation`: the call, everything `call` answers in a tool, and
+`conversation.extract(schema, instructions:, model:)`. A model reads the whole conversation, the earlier
+ones it carried on included, into the JSON Schema of an object you give (`REASON = { type: "object",
+properties: { reason: { type: "string" } }, required: ["reason"] }`) and answers the hash, symbol keys;
+it is the same reading as a flow's `step.extract`, counted as one written turn of the org, and it raises
+`Pinecall::ExtractRefused` (`refused`) when nothing could read it. What `on_end` writes is sent before
+the bridge says `call.done`, and the gateway waits for that word, up to thirty seconds, before it seals
+the call: a log is closed once sealed, so a line logged or a field written later than that is refused,
+and the gateway's journal names it.
+
+A written conversation (WhatsApp, SMS, Messenger, Instagram, an email, the web chat) closes when its
+contact goes quiet, five minutes on a chat and two hours on an email, and the contact's next message
+opens a call that carries it on: its turns, and the agent's state as that call ended, which the bridge
+restores before `on_call` (`GET /v1/calls/{call}/carried`). `on_call` writes over it, and a state the
+opener asked for over both. A spoken call carries no state on.
 
 An outside fact only reaches `on_event` if the class declared the pair:
 

@@ -45,6 +45,16 @@ export function lookupUrl(base: string, call: string): string {
   return doorAt(base, `/v1/calls/${encodeURIComponent(call)}/lookup`, false);
 }
 
+/** `GET /v1/calls/{id}/carried`: the agent's state as the call this one carries on ended. */
+export function carriedUrl(base: string, call: string): string {
+  return doorAt(base, `/v1/calls/${encodeURIComponent(call)}/carried`, false);
+}
+
+/** `POST /v1/calls/{id}/extract`: a model's reading of the call's conversation, into a schema. */
+export function extractUrl(base: string, call: string): string {
+  return doorAt(base, `/v1/calls/${encodeURIComponent(call)}/extract`, false);
+}
+
 function doorAt(base: string, path: string, websocket: boolean): string {
   const url = new URL(base);
   const secure = url.protocol === "https:" || url.protocol === "wss:";

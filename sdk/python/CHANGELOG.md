@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- **`on_end(conversation)` reads the conversation.** `await conversation.extract(Schema, instructions=..., model=...)` has a model read the whole conversation, the earlier ones it carried on included, into a pydantic model or a JSON Schema (`POST /v1/calls/{call}/extract`), as a flow's `step.extract` reads words, and raises `ExtractRefused` when nothing could read it. `Conversation`, a `CallWorld` with `extract`, is exported; an override of `on_end` names its parameter `conversation`. What `on_end` writes to the state is sent before `call.done`, so it lands on the call's last state; the gateway now waits up to 30 s for it. `ExtractRefused` is exported from the package as before. `pinecall.testing.Gateway` answers both with `pc.carries(call, state)` and `pc.reads(answer)`.
+- **A written call opens where the contact's last conversation with the agent left it.** The SDK asks `GET /v1/calls/{call}/carried` as a written call opens and restores that state before `on_call`, which writes over it; a state the opener asked for still wins over both. A chat (WhatsApp, SMS, Messenger, Instagram) now closes after five quiet minutes, an email after two hours. Needs a gateway at this release.
+
 ## 0.11.57 — an app's flows run on a cron, a flow writes on WhatsApp inside the 24 hours, and the web chat says what the agent is doing (2026-12-02)
 - **`app.cron("*/15 * * * *", flow)`: a flow on a schedule.** Five fields read in the app's `timezone` (UTC without one); each run's input is `{"at": …, "cron": …}`. The process declares the app's whole set when its flow loop starts and again after an outage (`PUT /v1/apps/{app}/schedules`), so a release that dropped a cron drops it; an expression that is not five fields of digits, `*`, `,`, `-` and `/`, or one flow on one cron twice, raises `DeclarationRefused`. Needs a gateway at this release. **`await step.text(to, Agent, words, channel="whatsapp")` sends the words on WhatsApp**, only within Meta's 24 hours since the contact last wrote: past them nothing is sent and the step answers `Texted(sent=False, …)`. In the sandbox it is answered `Texted.simulated` and nothing leaves.
 
@@ -77,15 +81,11 @@
 
 ## 0.11.38 — a page's chat is written, a visitor keeps the conversation from page to page, and an app of one agent is one row (2026-11-13)
 
-- **A page may be one environment's alone.** `app.page("site", only="sandbox")` keeps a guide or a demo to the
-  sandbox: a deploy to production sends the app alone. `pinecall start` follows the same rule, and anything but
-  `sandbox` or `production` is refused as the app is declared.
+- **A page may be one environment's alone.** `app.page("site", only="sandbox")` keeps a guide or a demo to the sandbox: a deploy to production sends the app alone. `pinecall start` follows the same rule, and anything but `sandbox` or `production` is refused as the app is declared.
 
 ## 0.11.37 — an app's own page dictates, the widget's header is a menu, and a page going away ends its call (2026-11-13)
 
-- **An app's page dictates on this machine too.** `pinecall start` answers `POST /pinecall/dictation` beside the
-  page's ticket and its code, with your key and no captcha: the gateway's socket whole, as the deployed page's door
-  answers it.
+- **An app's page dictates on this machine too.** `pinecall start` answers `POST /pinecall/dictation` beside the page's ticket and its code, with your key and no captcha: the gateway's socket whole, as the deployed page's door answers it.
 
 ## 0.11.36 — a Python app names its agents by slug, and Brightside Dental is an example in every language (2026-11-13)
 

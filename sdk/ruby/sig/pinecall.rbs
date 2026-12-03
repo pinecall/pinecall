@@ -24,6 +24,12 @@ module Pinecall
   class DeclarationRefused < Error
   end
 
+  class ExtractRefused < Error
+    attr_reader refused: String
+    def initialize: (String, String) -> void
+    def self.data_of: (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+  end
+
   class DevRefused < Error
     attr_reader status: Integer
     attr_reader detail: String
@@ -162,7 +168,7 @@ module Pinecall
     def logged: () -> Array[untyped]
     def last: (String) -> state?
     def on_call: (CallWorld) -> void
-    def on_end: (CallWorld) -> void
+    def on_end: (Conversation) -> void
     def on_event: (String, Hash[Symbol, untyped], Hash[Symbol, untyped]) -> void
     def on_memory: (Array[untyped], CallWorld) -> void
     def run_hook: (Symbol, *untyped) -> untyped
@@ -283,6 +289,11 @@ module Pinecall
     def last_turn: () -> untyped
   end
 
+  class Conversation < SimpleDelegator
+    def initialize: (CallWorld) { (Hash[Symbol, untyped]) -> Hash[Symbol, untyped] } -> void
+    def extract: (Hash[Symbol, untyped], ?instructions: String?, ?model: String?) -> Hash[Symbol, untyped]
+  end
+
   class Client
     attr_reader url: String
     attr_reader api_key: String
@@ -316,6 +327,8 @@ module Pinecall
     def observe: (Hash[Symbol, String], **untyped) { (untyped) -> void } -> void
     def history: (Hash[Symbol, String], **untyped) -> untyped
     def search: (String, String, ?k: Integer?) -> Array[Hash[Symbol, untyped]]
+    def carried_state: (String) -> Hash[Symbol, untyped]
+    def extract_conversation: (String, Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
     def send_command: (type: String, agent: String, call: String?, data: Hash[Symbol, untyped], ?id: String?) -> untyped
     def seen: (untyped, Client::Call?) -> void
     def on_error: (StandardError) -> void
@@ -545,6 +558,7 @@ module Pinecall
   end
 
   class Flow
+    ExtractRefused: singleton(Pinecall::ExtractRefused)
     attr_reader name: String
     def cancel_on: (String | Symbol) { (Hash[Symbol, untyped], Hash[Symbol, untyped]) -> bool } -> Flow
 

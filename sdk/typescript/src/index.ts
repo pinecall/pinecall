@@ -20,6 +20,7 @@ export type { Stages } from "./agent/stages.js";
 export { classDoc, describe, docsOf, docsVersion, methodDoc, methodParams, parseClassSource, type ClassDocs, type ParamDoc } from "./agent/docstrings.js";
 export * from "./agent/view.js";
 export * from "./agent/lifecycle.js";
+export { ExtractRefused, type ExtractOptions } from "./agent/schemas.js";
 export * from "./views/jsx-runtime.js";
 export * from "./views/components.js";
 // `layout` is exposed as `promptOf`.
@@ -34,7 +35,7 @@ export { ToolFailed, runTool } from "./runtime/run-tool.js";
 export * from "./runtime/connect.js";
 export { GetEmail, GetName, GetPhone, task, type Task, type TaskSpec } from "./agent/tasks.js";
 export { part, screenOf, type Asked, type Part, type Screen, type ScreenNode } from "./agent/screen.js";
-export { ExtractRefused, Flow, flow, type Called, type ExtractOptions, type FlowBody, type Opening, type RunFacts, type Step, type Templated, type TemplateOptions, type Texted, type TextOptions } from "./runtime/flows.js";
+export { Flow, flow, type Called, type FlowBody, type Opening, type RunFacts, type Step, type Templated, type TemplateOptions, type Texted, type TextOptions } from "./runtime/flows.js";
 export type { Mail, MailBody, MailFilter } from "./runtime/mail.js";
 export { VoiceApp, voiceApp, type AppOptions, type Heard, type Hearing, type Line, type LineOptions, type Page, type Silence } from "./runtime/app.js";
 export type { Answering, Team } from "./runtime/handoff.js";

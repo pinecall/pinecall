@@ -26,17 +26,19 @@ from runtime.live.auth import (
     get_socket_actor,
 )
 from runtime.live.served import Calls, Served
-from runtime.live.service import codes, ending, entries, lookups, openings, seal, stranded, tools
+from runtime.live.service import codes, conversation, ending, entries, lookups, openings, seal, stranded, tools
 from runtime.postgres import Session
 from runtime.wire.base import Entry
 from runtime.wire.commands import CallClaim
 from runtime.wire.events import ToolCall
+from runtime.wire.flows import ConversationExtract, Extracted
 from runtime.wire.parts import ToolResult
 from runtime.wire.worker import (
     AppendEntriesRefused,
     AppendEntriesRequest,
     AppendEntriesResponse,
     AppendEntryRequest,
+    CarriedState,
     JudgingSettings,
     LookupRequest,
     LookupResponse,
@@ -193,6 +195,20 @@ async def look_up(body: LookupRequest, served: AnyonesServedCall, live: TheLive)
     """Recall or search for a call served here, answered as the model reads it."""
     found = await lookups.look_up(live, served, body.tool, body.input, body.speech_id)
     return LookupResponse(output=found.output, took_ms=found.took_ms)
+
+
+@router.get("/v1/calls/{call}/carried")
+async def read_carried(served: AnyonesServedCall, live: TheLive, session: Session) -> CarriedState:
+    """The agent's state as the call this one carries on ended, for a call served here."""
+    return await conversation.read_carried(session, live, served)
+
+
+@router.post("/v1/calls/{call}/extract")
+async def extract_conversation(
+    body: ConversationExtract, served: AnyonesServedCall, live: TheLive, session: Session
+) -> Extracted:
+    """A model's reading of a call served here, its carried conversations included, into the schema asked."""
+    return await conversation.extract_of_call(session, live, served, body)
 
 
 @router.post("/v1/calls/{call}/remember")

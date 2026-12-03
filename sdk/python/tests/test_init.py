@@ -12,6 +12,7 @@ THE_DOOR = [
     "CallWorld",
     "Change",
     "Client",
+    "Conversation",
     "DeclarationRefused",
     "DevRefused",
     "EventMeta",

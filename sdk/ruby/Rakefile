@@ -31,7 +31,7 @@ end
 
 desc "Check the signatures against RBS"
 task :rbs do
-  sh "rbs -I sig validate"
+  sh "rbs -r delegate -I sig validate"
 end
 
 desc "What CI runs: the tests, the example's own suite, then the signatures"

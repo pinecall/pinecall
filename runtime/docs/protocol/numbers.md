@@ -177,7 +177,7 @@ nothing itself: the reply is the agent's.
 
 From there an SMS is a conversation like WhatsApp's ([whatsapp.md](whatsapp.md), "A conversation"):
 one thread a contact and number, a written call on the app that holds the agent, on the channel
-`sms`; messages answered in order; quiet for two hours and it is over; a message for an agent nobody
+`sms`; messages answered in order; quiet for five minutes and it is over; a message for an agent nobody
 holds waits (`message.waiting`). What differs: an SMS is neither marked read nor answered with a
 typing sign; there is no 24-hour window; a reply longer than 1,600 characters goes out as several; a
 reply Twilio refuses is an `error` entry `sms_not_sent`. Each reply is sent with a `StatusCallback`

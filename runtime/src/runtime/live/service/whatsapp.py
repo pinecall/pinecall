@@ -41,9 +41,6 @@ logger = logging.getLogger(__name__)
 # The error a reply the channel refused is said with: `whatsapp_not_sent`, `sms_not_sent`, `email_not_sent`.
 NOT_SENT = "{channel}_not_sent"
 
-# A conversation quiet this long is over: the next message opens a new call. It is under
-# Meta's 24 h customer-service window, which only the idle close keeps.
-IDLE_S = 2 * 60 * 60
 # Meta lets a business write freely only this long after the contact's last message
 # (developers.facebook.com/docs/whatsapp/cloud-api/guides/send-messages).
 WINDOW_S = 24 * 60 * 60
@@ -109,7 +106,6 @@ class Threads:
     def __init__(self, live: LiveParts) -> None:
         """No conversation open and nothing waiting until `load` reads the logs."""
         self._live = live
-        self.idle_s: float = IDLE_S
         self._open: dict[ThreadKey, OpenThread] = {}
         self._waiting: list[Waiting] = []
         self._answering: set[asyncio.Task[None]] = set()
@@ -168,7 +164,9 @@ class Threads:
             return here.session.call.context.call
         async with self._live.sessions.begin() as session_:
             clock = self._live.store.clock()
-            return (await find_earlier(session_, scope, agent, contact, now=clock, idle_s=self.idle_s)).going
+            return (
+                await find_earlier(session_, scope, agent, contact, now=clock, idle_s=contact.channel.waits_s)
+            ).going
 
     async def open_to(
         self, registration: Registration, route: RouteRow, contact: whatsapp.Inbound, first: FirstMessage
@@ -377,7 +375,9 @@ class Threads:
                 return None
             try:
                 scope, clock = registration.scope, live.store.clock()
-                earlier = await find_earlier(session_, scope, registration.slug, inbound, now=clock, idle_s=self.idle_s)
+                earlier = await find_earlier(
+                    session_, scope, registration.slug, inbound, now=clock, idle_s=inbound.channel.waits_s
+                )
                 going = earlier.going
                 taken = None if going is None else await written.resume_written(session_, live, registration, going)
                 context = self._context(registration, route, inbound, earlier.carried)
@@ -452,7 +452,7 @@ class Threads:
             # The agent hung up on a message: the thread is over, the contact's next one opens a call.
             while not running.closed:
                 try:
-                    heard = await asyncio.wait_for(thread.heard.get(), timeout=self.idle_s)
+                    heard = await asyncio.wait_for(thread.heard.get(), timeout=thread.inbound.channel.waits_s)
                 except TimeoutError:
                     await session.end(running, "timeout", "platform")
                     return

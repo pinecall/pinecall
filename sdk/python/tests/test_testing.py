@@ -4,7 +4,7 @@ from typing import Literal
 
 from typing_extensions import override
 
-from pinecall import Agent, CallWorld, EventMeta, tool
+from pinecall import Agent, CallWorld, Conversation, EventMeta, tool
 from pinecall.client import Found
 from pinecall.testing import Gateway
 from pinecall.wire._names import JsonObject
@@ -84,4 +84,31 @@ def test_the_callers_turn_and_the_end_are_entries_like_any_other() -> None:
         sent = [one.type for one in call.commands]
         assert sent[-1] == "call.done"
         assert sent[-2] in ("prompt.set", "tools.set", "state.set")
+        assert pc.errors == []
+
+
+WHY: JsonObject = {"type": "object", "properties": {"why": {"type": "string"}}}
+
+
+class Desk(Agent):
+    """Eres el mostrador."""
+
+    why: str | None = None
+
+    @override
+    async def on_end(self, conversation: Conversation) -> None:
+        """Read why they wrote."""
+        read = await conversation.extract(WHY, instructions="Why they wrote.")
+        self.why = str(read["why"])
+
+
+def test_a_written_call_opens_on_what_it_carries_on_and_its_end_reads_the_conversation() -> None:
+    with Gateway() as pc:
+        pc.mount(Desk)
+        pc.carries("CA_9", {"why": "un turno"}).reads({"data": {"why": "cambiar el turno"}})
+        call = pc.call_started(id_="CA_9", channel="whatsapp", medium="text")
+        assert call.state["why"] == "un turno"
+        call.ended()
+        assert call.state["why"] == "cambiar el turno"
+        assert pc.read == [("CA_9", {"schema": WHY, "instructions": "Why they wrote."})]
         assert pc.errors == []

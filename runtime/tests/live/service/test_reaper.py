@@ -40,7 +40,7 @@ A_START: JsonObject = {
     "started_at": 1.0,
 }
 # Past every patience the reaper has: the calls a pass is handed are quiet by then, whenever they last moved.
-MUCH_LATER_S = reaper.A_THREAD_WAITS_S + reaper.QUIET_S
+MUCH_LATER_S = Channel.email.waits_s + reaper.QUIET_S
 
 
 def orphan(started_at: float | None, last_at: float) -> Unsealed:

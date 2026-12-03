@@ -9,7 +9,7 @@ from typing import ClassVar, Self, TypeVar
 from pinecall import _accepts, _author, _config, _running, _state, _tools, panels
 from pinecall._answers import Answer
 from pinecall._state import Change
-from pinecall.call import CallWorld
+from pinecall.call import CallWorld, Conversation
 from pinecall.client import Found
 from pinecall.errors import PinecallError, ToolFailed
 from pinecall.tasks import Task
@@ -236,8 +236,8 @@ class Agent:
         """A call started; before the first prompt, which goes out once this returns."""
         return None
 
-    def on_end(self, call: CallWorld) -> object:
-        """The call ended; a line logged here still lands."""
+    def on_end(self, conversation: Conversation) -> object:
+        """The call ended, with the conversation to read; a line or a field written here lands."""
         return None
 
     def on_event(self, name: str, data: JsonObject, meta: EventMeta) -> object:

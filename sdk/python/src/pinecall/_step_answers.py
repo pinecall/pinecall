@@ -1,19 +1,9 @@
-"""What a flow's steps came to: a call, a text, a template, and an extraction refused."""
+"""What a flow's steps came to: a call, a text, a template."""
 
 from dataclasses import dataclass
 from typing import cast
 
-from pinecall.errors import PinecallError
 from pinecall.wire._names import JsonObject
-
-
-class ExtractRefused(PinecallError):
-    """A model read nothing into the schema: no key ran it, no messages were left, or no answer."""
-
-    def __init__(self, refused: str, message: str) -> None:
-        """What refused it, and why."""
-        super().__init__(message)
-        self.refused = refused
 
 
 @dataclass(frozen=True)

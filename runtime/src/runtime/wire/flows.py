@@ -149,6 +149,23 @@ class ExtractStep(_Asked):
     model: Words = None
 
 
+# An agent's end hook asks the same of the call's whole conversation, which the gateway reads itself.
+class ConversationExtract(_Asked):
+    """`POST /v1/calls/{call}/extract` asks `{schema, instructions?, model?}`: the conversation read into an object."""
+
+    shape: Annotated[JsonObject, AfterValidator(_an_object_schema)] = Field(alias="schema")
+    instructions: Words = None
+    model: Words = None
+
+
+class Extracted(WireModel):
+    """The object the model read, or, as `data` null, the refusal that kept it from reading one."""
+
+    data: JsonObject | None
+    refused: str | None = None
+    message: str | None = None
+
+
 class SeenStep(_Asked):
     """`seen` asks `{key, within_s?}`: whether a run of the app marked this key already, marking it when none did."""
 

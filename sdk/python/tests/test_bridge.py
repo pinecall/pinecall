@@ -6,7 +6,7 @@ from typing import Literal, cast
 import pytest
 from typing_extensions import override
 
-from pinecall import Agent, CallWorld, EventMeta, tool
+from pinecall import Agent, CallWorld, Conversation, EventMeta, tool
 from pinecall.bridge import Mounted, mount
 from pinecall.client import Client
 from pinecall.wire._names import JsonObject
@@ -53,7 +53,7 @@ class Clinica(Agent):
         self.note = f"{name}:{data['at']}:{meta.source}:{meta.seq}"
 
     @override
-    async def on_end(self, call: CallWorld) -> None:
+    async def on_end(self, conversation: Conversation) -> None:
         """Say how it ended."""
         self.log("fin", {"stage": self.stage})
 
@@ -254,7 +254,7 @@ class Talker(Agent):
         self.log("on_call.vio", {"medium": call.medium})
 
     @override
-    def on_end(self, call: CallWorld) -> None:
+    def on_end(self, conversation: Conversation) -> None:
         """Log after the call ended."""
         self.log("fin", {"ok": True})
 

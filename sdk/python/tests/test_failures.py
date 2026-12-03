@@ -4,7 +4,7 @@ from typing import Literal, cast
 
 from typing_extensions import override
 
-from pinecall import Agent, CallWorld, EventMeta, tool
+from pinecall import Agent, CallWorld, Conversation, EventMeta, tool
 from pinecall.wire._names import JsonObject
 from tests.fakes.gateway import FakeGateway
 from tests.test_bridge import ENDED, sent, talking
@@ -58,7 +58,7 @@ class Fragile(Agent):
         raise ValueError("no such slot")
 
     @override
-    async def on_end(self, call: CallWorld) -> None:
+    async def on_end(self, conversation: Conversation) -> None:
         """Log, then fail."""
         self.log("fin", {"ok": True})
         raise ValueError("could not close")

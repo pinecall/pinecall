@@ -22,6 +22,8 @@ import { promptOf } from "../views/render.js";
 import { Asking, givingTools, tasksOn } from "./asking.js";
 import { callLine, dataOf, hookCall } from "./call-line.js";
 import { causeOf } from "./cause.js";
+import { carriedOf, conversationOf, openOn } from "./conversation.js";
+import { hooked } from "./hooked.js";
 import { inOrder, type Serving } from "./dispatch.js";
 import { harnessOf } from "../agent/harness.js";
 import { holdConfigOf } from "./declared-hold.js";
@@ -79,9 +81,8 @@ interface Sent {
   tools?: string;
 }
 
-// The custom entries a view that failed to render, and a hook that threw, leave on their call.
+// The custom entry a view that failed to render leaves on its call.
 const RENDER_FAILED = "render.failed";
-const HOOK_FAILED = "hook.failed";
 
 interface Live {
   agent: Agent;
@@ -167,7 +168,7 @@ export function mount(
     if (call !== null) {
       const send: Send = (type, id, data) => agent.command(type, id, data);
       const searching: Searching = (query, k) => pc.search(call.id, query, k);
-      void start(ctor, live, call, send, searching, last, started.state ?? undefined, team, answers);
+      void start(ctor, live, call, send, searching, carriedOf(pc, call), last, started.state ?? undefined, team, answers);
     }
   });
   // A call handed over mid-conversation. If already served here (the gateway restarted), keep the
@@ -185,7 +186,7 @@ export function mount(
     adopt(ctor, live, call, attached.state as Snapshot, attached.started.state ?? undefined, send, searching, last, team);
   });
   agent.on("call.ended", (_payload, call) => {
-    if (call !== null) void end(live, call);
+    if (call !== null) void end(live, call, pc);
   });
   served(ctor, pc, name, report, file);
   return { slug: name, agent, options, instanceOf: (id) => live.get(id)?.agent };
@@ -220,6 +221,7 @@ async function start(
   call: SdkCall,
   send: Send,
   searching: Searching,
+  carried: Promise<Snapshot | undefined>,
   last?: LastCall,
   openedIn?: Snapshot,
   team?: Team,
@@ -229,6 +231,9 @@ async function start(
   const first = answers === undefined || team === undefined ? { agent: ctor } : await answeredBy(answers, callLine(call), ctor, team);
   if (first.agent !== ctor || first.why !== undefined) call.log(ROUTED, { to: team?.get(first.agent) ?? "", ...(first.why === undefined ? {} : { why: first.why }) });
   const link = serve(first.agent, live, call, send, searching, last, team);
+  // Where the conversation this call carries on left the agent: onCall writes over it, and the opener's state over both.
+  const before = await carried;
+  if (before !== undefined) openOn(link.agent, before, call.id);
   await hooked(call, "onCall", runHook(link.agent, "onCall", hookCall(call)));
   const author = hookAuthor("onCall");
   const wrote = changes(link.agent).some((change) => change.author === author);
@@ -340,30 +345,20 @@ async function received(link: Live, call: SdkCall, data: unknown, seq: number): 
   await hooked(call, "onEvent", dispatched, fact.name);
 }
 
-async function end(live: Map<string, Live>, call: SdkCall): Promise<void> {
+async function end(live: Map<string, Live>, call: SdkCall, pc: Pinecall): Promise<void> {
   const link = live.get(call.id);
   if (link === undefined) return;
   live.delete(call.id);
   for (const stop of link.stop) stop();
   link.asking.abandon();
-  await hooked(call, "onEnd", runHook(link.agent, "onEnd", hookCall(call)));
+  await hooked(call, "onEnd", runHook(link.agent, "onEnd", conversationOf(pc, call)));
+  // What onEnd wrote is the state the contact's next conversation carries on; the wire names no cause for it.
+  if (changes(link.agent).some((change) => change.author === hookAuthor("onEnd"))) call.setState(stateWith(link.agent, link.screened));
   link.unlog();
   setCall(link.agent, null);
   // After every line the hook logged, whether it ran or threw: the gateway seals the call on this word,
   // and a line sent after the seal is refused.
   call.done();
-}
-
-// A hook that throws fails its call, never the process: the log names the hook and the error, and the
-// call goes on with what the hook had written. For `onEvent`, `event` is the name it was handling.
-async function hooked(call: SdkCall, hook: string, running: Promise<unknown>, event?: string): Promise<void> {
-  try {
-    await running;
-  } catch (failed) {
-    const error = failed instanceof Error ? failed : new Error(String(failed));
-    call.log(HOOK_FAILED, { hook, ...(event === undefined ? {} : { event }), error: error.name, message: error.message });
-    console.warn(`pinecall: ${call.id}: ${hook} threw and the call goes on: ${error.message}`);
-  }
 }
 
 // A view that fails fails its call, never the process: the model keeps the view it had, and the log says why.

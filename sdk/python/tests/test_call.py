@@ -210,3 +210,18 @@ def test_a_call_opens_with_its_notes_and_takes_one_left_or_dropped_while_it_runs
 def test_a_call_nobody_named_has_no_caller_and_empty_metadata() -> None:
     world = CallWorld(CallLine(id="CA_2"))
     assert (world.caller, world.metadata, world.direction, world.to) == (None, {}, None, None)
+
+
+async def test_a_conversation_is_read_by_what_the_gateway_answers_and_none_offline() -> None:
+    asked: list[JsonObject] = []
+
+    async def extracting(said: JsonObject) -> JsonObject:
+        asked.append(said)
+        return {"data": {"why": "un turno"}}
+
+    shape: JsonObject = {"type": "object"}
+    read = calls.Conversation(LINE, extracting=extracting)
+    assert await read.extract(shape, model="google/gemini-3.5-flash-lite") == {"why": "un turno"}
+    assert asked == [{"schema": shape, "model": "google/gemini-3.5-flash-lite"}]
+    with pytest.raises(PinecallError, match=calls.NO_GATEWAY_TO_READ):
+        await calls.Conversation(LINE).extract(shape)

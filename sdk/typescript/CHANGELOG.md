@@ -5,6 +5,17 @@ All notable changes to `@pinecall/agents`, the package a tenant writes an agent 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version numbers and tags are the
 maintainer's call, so everything sits under Unreleased until one is cut.
 
+## Unreleased
+- **`onEnd(conversation)` reads the conversation.** `conversation.extract(schema, { instructions?, model? })` has a model
+  read the whole conversation, the earlier ones it carried on included, into a zod object or a JSON Schema
+  (`POST /v1/calls/{call}/extract`), as a flow's `step.extract` reads words, and throws `ExtractRefused` when nothing could
+  read it. What `onEnd` writes to the state is sent before `call.done`, so it lands on the call's last state; the
+  gateway now waits up to 30 s for it. `ExtractRefused` and `ExtractOptions` are exported from the package as before.
+- **A written call opens where the contact's last conversation with the agent left it.** The SDK asks
+  `GET /v1/calls/{call}/carried` as a written call opens and restores that state before `onCall`, which writes over it;
+  a state the opener asked for still wins over both. A chat (WhatsApp, SMS, Messenger, Instagram) now closes after five
+  quiet minutes, an email after two hours. Needs a gateway at this release.
+
 ## 0.11.57 — an app's flows run on a cron, a flow writes on WhatsApp inside the 24 hours, and the web chat says what the agent is doing (2026-12-02)
 - **`app.cron("*/15 * * * *", flow)`: a flow on a schedule.** Five fields read in the app's `timezone` (UTC without
   one); each run's input is `{ at, cron }`. The process declares the app's whole set when its flow loop starts and

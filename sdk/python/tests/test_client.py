@@ -224,6 +224,28 @@ async def test_a_search_the_gateway_refuses_says_its_detail(gateway: FakeGateway
         await client.search("CA_1", "x")
 
 
+async def test_the_state_a_call_carries_on_is_the_gateways_and_empty_for_one_of_its_own(
+    gateway: FakeGateway,
+) -> None:
+    gateway.carried["CA_2"] = {"passed": ["Nicolás"]}
+    client = client_of(gateway)
+    assert await client.carried_state("CA_2") == {"passed": ["Nicolás"]}
+    assert await client.carried_state("CA_1") == {}
+    with pytest.raises(Refused, match="403: that key opens nothing here"):
+        await client_of(gateway, key="pk_wrong").carried_state("CA_2")
+
+
+async def test_a_reading_of_a_conversation_sends_what_was_asked_and_answers_the_gateways_word(
+    gateway: FakeGateway,
+) -> None:
+    gateway.reading = {"data": {"interested": True}}
+    asked: JsonObject = {"schema": {"type": "object"}, "instructions": "Interest."}
+    assert await client_of(gateway).extract_conversation("CA_1", asked) == gateway.reading
+    assert gateway.read == [asked | {"call": "CA_1"}]
+    with pytest.raises(Refused, match="403: that key opens nothing here"):
+        await client_of(gateway, key="pk_wrong").extract_conversation("CA_1", asked)
+
+
 async def test_a_command_whose_data_is_not_its_shape_never_leaves(gateway: FakeGateway) -> None:
     client = client_of(gateway)
     client.agent("clinica-norte")
