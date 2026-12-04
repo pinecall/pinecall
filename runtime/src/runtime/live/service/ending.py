@@ -17,7 +17,7 @@ from runtime.billing import service as billing
 from runtime.calls import folds
 from runtime.calls import service as calls
 from runtime.calls.context import CallContext
-from runtime.calls.log import Log
+from runtime.calls.log import Log, Store
 from runtime.enums import Channel
 from runtime.exceptions import QuotaExceeded, ValidationError
 from runtime.insights import service as insights
@@ -246,6 +246,13 @@ async def score(live: LiveParts, closing: Closing, entries: Sequence[Entry]) -> 
             refused = QuotaExceeded(judging.OUT_OF_EVALS, quota="evals", used=limit, limit=limit)
             await live.alerting.credits_exhausted(own, scope, closing.agent, refused)
     return judged.score
+
+
+# What the app's end hook appended is on the log once every write queued so far is answered.
+async def read_again(store: Store, call: str) -> list[Entry]:
+    """The call's durable entries as they stand now, after the writes queued so far."""
+    await store.writer.drain()
+    return await store.whole_of(call)
 
 
 # The app is sent call.ended when it is written and answers with its end hook: a line the hook logs, a

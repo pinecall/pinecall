@@ -55,6 +55,10 @@ def _said_turns() -> list[str]:
     ]
 
 
+def _called_tools() -> list[str]:
+    return [str(entry.data["name"]) for entry in GOLDEN if entry.type == "tool.call"]
+
+
 @needs_the_services
 async def test_a_call_that_carries_on_another_is_said_its_turns_line_by_line_and_one_of_its_own_nothing(
     tenant: Tenant, agent: str, sessions: async_sessionmaker[AsyncSession]
@@ -64,9 +68,11 @@ async def test_a_call_that_carries_on_another_is_said_its_turns_line_by_line_and
     async with sessions() as session:
         carried = await read_carried(session, vault, second)
         alone = await read_carried(session, vault, first)
-    assert _said_turns(), "the golden call has turns"
-    expected = "\n".join(_said_turns())
-    assert carried == (expected if len(expected) <= CARRIED_READ_AT_MOST else "…\n" + expected[-CARRIED_READ_AT_MOST:])
+    assert _said_turns() and _called_tools(), "the golden call has turns and tool calls"
+    assert len(carried) <= CARRIED_READ_AT_MOST + 2
+    assert all(line in carried for line in _said_turns())
+    assert all(f"[tool call: {name}(" in carried for name in _called_tools())
+    assert "[tool answer: " in carried, "what a tool answered the agent is read with the turns"
     assert alone == ""
 
 

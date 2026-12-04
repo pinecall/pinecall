@@ -251,3 +251,22 @@ def test_a_judge_reads_the_conversation_a_line_a_turn_with_every_call_and_its_an
         '#8 [tool call: book_appointment({"slot": "jueves 10:00"})]',
         '#8 [tool answer: {"booking": "BK-5521"}]',
     ]
+
+
+# A hand-over the app's end hook made as the conversation closed is what the call did: the promise
+# judge reads it, where a line the app logged during the call is the app's own business.
+def test_what_the_app_logged_once_the_call_ended_closes_the_conversation_a_judge_reads() -> None:
+    ended = {"reason": "timeout", "ended_by": "platform", "ended_at": 9.0, "duration_s": 300.0}
+    entries = a_log(
+        caller("quiero los requisitos"),
+        ("custom", {"name": "busqueda", "data": {"zona": "Pacheco"}}),
+        agent("Te los paso."),
+        ("call.ended", ended),
+        ("custom", {"name": "derivacion", "data": {"para": "Nicolás", "necesita": "Interesado, no pidió visita"}}),
+    )
+    said = conversation_of(transcript_of(entries, None))
+    assert said.splitlines()[-1] == (
+        "#5 [the app logged after the call ended: derivacion "
+        '{"para": "Nicolás", "necesita": "Interesado, no pidió visita"}]'
+    )
+    assert "busqueda" not in said

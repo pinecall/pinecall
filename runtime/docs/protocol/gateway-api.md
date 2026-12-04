@@ -176,8 +176,9 @@ gateway writes on a log itself — `call.ringing`, `call.dialing`, `call.attache
 `log.gap`, `log.caught_up` — is refused `403` at
 every append endpoint, the fleet's included: the summary and the score are the gateway's own words.
 `POST /v1/calls/{call}/done` is a worker's session saying the app held by the call ran its end hook (the
-app's `call.done`) and what it wrote was sent: the seal that waits for the app, up to `END_HOOK_WAITED_S`
-(30 s), and only for an app that said `says_done` when it registered, then writes `call.score`.
+app's `call.done`) and what it wrote was sent: the seal waits for the app, up to `END_HOOK_WAITED_S`
+(30 s), and only for an app that said `says_done` when it registered, then reads the log again and
+judges it, so the judges read what the hook logged after the call ended, and writes `call.score`.
 The two entries the gateway reads back to end a call, `call.started` and `call.ended`, are read where
 they are sent, at `/events`, at `/entries` and on its WebSocket: one that does not fit its shape
 (a `call.started` with no `caller`, for one: `null` is an answer, absent is not) is refused `400`

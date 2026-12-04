@@ -101,9 +101,12 @@ async def _seal(live: LiveParts, closing: Closing, served: Served | None) -> tup
             if all(entry.type != "call.summary" for entry in entries):
                 written = await ending.remember(live, closing, entries)
                 await ending.price(live, closing, entries, written)
-            judged = await ending.score(live, closing, entries)
+            # The judges read what the app's end hook logged and wrote: a hand-over it made when the
+            # conversation closed is a promise kept, not one broken.
             if served is not None:
                 await ending.wait_for_the_app(live, served)
+                entries = await ending.read_again(store, call)
+            judged = await ending.score(live, closing, entries)
             entries.append(await closing.log.append("call.score", judged.dump()))
     except BaseException:
         await store.release_seal(call)

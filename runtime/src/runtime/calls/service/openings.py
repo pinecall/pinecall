@@ -84,17 +84,21 @@ async def list_carried(session: AsyncSession, vault: Vault, call: str) -> list[E
     return turns
 
 
-# What a judge is shown of the conversations a call carried on: a line a turn, the last of them only.
-CARRIED_READ_AT_MOST = 6000
+# What a judge is shown of the conversations a call carried on: a line a turn and a tool's call and
+# answer, the last of them only. The agent read the tools' answers too: a fact one of them gave and
+# the agent said again later is not made up.
+CARRIED_READ_AT_MOST = 12000
+# One tool's answer, as long as a judge needs to find a fact in it.
+TOOL_ANSWER_READ_AT_MOST = 1500
 
 
 async def read_carried(session: AsyncSession, vault: Vault, call: str) -> str:
-    """The conversations the call carried on, a line a turn, oldest first; empty for a call of its own."""
+    """The conversations the call carried on, a line a turn and a tool's call; empty for a call of its own."""
     opening = await opening_of(session, call)
     carried = None if opening is None else opening.context.continues
     if carried is None:
         return ""
-    said = _write_turns(await list_carried(session, vault, carried))
+    said = _write_turns(await list_carried(session, vault, carried), with_tools=True)
     return said if len(said) <= CARRIED_READ_AT_MOST else "…\n" + said[-CARRIED_READ_AT_MOST:]
 
 
@@ -117,12 +121,20 @@ async def read_carried_state(session: AsyncSession, vault: Vault, call: str) -> 
     return dict(reduce(await read_whole(session, vault, carried)).app_state)
 
 
-def _write_turns(entries: Sequence[Entry]) -> str:
+def _write_turns(entries: Sequence[Entry], *, with_tools: bool = False) -> str:
     lines: list[str] = []
     for entry in entries:
         text = entry.data.get("text")
         if entry.type in ("turn.user", "turn.agent") and isinstance(text, str) and text.strip():
             lines.append(f"{'Agent' if entry.type == 'turn.agent' else 'Contact'}: {text.strip()}")
+        elif with_tools and entry.type == "tool.call":
+            arguments = json.dumps(entry.data.get("arguments") or {}, ensure_ascii=False)
+            lines.append(f"[tool call: {entry.data.get('name')}({arguments})]")
+        elif with_tools and entry.type == "tool.result":
+            failed = entry.data.get("error")
+            answer = failed or json.dumps(entry.data.get("output"), ensure_ascii=False)
+            label = "tool error" if failed else "tool answer"
+            lines.append(f"[{label}: {entry.data.get('name')}: {str(answer)[:TOOL_ANSWER_READ_AT_MOST]}]")
     return "\n".join(lines)
 
 

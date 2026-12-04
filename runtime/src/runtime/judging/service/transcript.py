@@ -20,6 +20,7 @@ from runtime.wire.events import (
     ConfirmDeclined,
     ConfirmGranted,
     ConfirmRequest,
+    Custom,
     DocsSources,
     ErrorEvent,
     MemoryOps,
@@ -41,6 +42,8 @@ type GateKind = Literal["tool.call", "confirm.request", "confirm.granted", "conf
 logger = logging.getLogger(__name__)
 
 METRICS = "metrics."
+# One line the app logged after the call, as long as a judge needs to read what it did.
+APP_LINE_READ_AT_MOST = 1200
 
 AGENT: Role = "assistant"
 CALLER: Role = "user"
@@ -129,6 +132,9 @@ class Transcript:
     # replay's checks read, which until 2026-11 folded the log a third time for them.
     errors: tuple[Failed, ...] = ()
     ended_by: EndedBy | None = None
+    # What the app logged once the call had ended, its end hook's lines: a hand-over made as the
+    # conversation closed is a promise the call kept.
+    after_end: tuple[str, ...] = ()
 
     def lines_by(self, role: Role) -> tuple[str, ...]:
         """What one side said, turn by turn."""
@@ -195,6 +201,7 @@ def transcript_of(entries: Sequence[Entry], declaration: Declaration | None) -> 
             if isinstance(data, ErrorEvent)
         ),
         ended_by=next((data.ended_by for _, data in reversed(read) if isinstance(data, CallEnded)), None),
+        after_end=_after_end(read),
     )
 
 
@@ -242,8 +249,9 @@ def gate_line(entry: Entry, data: ConfirmRequest | ConfirmGranted | ConfirmDecli
 # turn of the agent's. Until 2026-11 a judge read it as the agent's first message, and one asked
 # whether every turn was one message broke every recorded call on the notice and the greeting.
 def conversation_of(transcript: Transcript, *, platforms: int | None = None) -> str:
-    """Every turn and tool call of the call under its log position; the turn at `platforms` is the platform's."""
-    return "\n".join(line for turn in transcript.turns for line in _lines_of(turn, _speaker_of(turn, platforms)))
+    """Every turn and tool call of the call under its log position, then what the app logged once it ended."""
+    said = [line for turn in transcript.turns for line in _lines_of(turn, _speaker_of(turn, platforms))]
+    return "\n".join([*said, *transcript.after_end])
 
 
 # An entry of an older shape is left out of the transcript, not the whole call refused.
@@ -356,6 +364,18 @@ def _excerpts(data: DocsSources) -> list[str]:
         for source in data.sources
         if source.excerpt or source.heading
     ]
+
+
+def _after_end(read: Sequence[tuple[Entry, WireModel]]) -> tuple[str, ...]:
+    ended = next((entry.seq for entry, data in read if isinstance(data, CallEnded)), None)
+    if ended is None:
+        return ()
+    return tuple(
+        f"#{entry.seq} [the app logged after the call ended: {data.name} "
+        f"{json.dumps(data.data, ensure_ascii=False)[:APP_LINE_READ_AT_MOST]}]"
+        for entry, data in read
+        if isinstance(data, Custom) and entry.seq > ended
+    )
 
 
 def _speaker_of(turn: Said, platforms: int | None) -> str:
