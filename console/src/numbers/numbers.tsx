@@ -20,6 +20,7 @@ import "../dashboard/dashboard.css";
 import "../apps/apps.css";
 import "../configure/configure.css";
 import "./numbers.css";
+import { MailboxInbox } from "../channels/inbox";
 
 /** Which book a route is listed in, each a tab of Channels: a phone or SMS number, a mailbox, a WhatsApp number, a Page's Messenger, its Instagram. */
 export type Book = "numbers" | "mailboxes" | "whatsapp" | "messenger" | "instagram";
@@ -67,7 +68,7 @@ export function useNumbers(): { rows: NumberRow[] | null; carriers: Carrier[]; c
 }
 
 /** One book of the menu: a mailbox, a WhatsApp number or a Page is never listed with the phone's numbers. */
-export function NumbersPage({ book = "numbers" }: { book?: Book }): ReactNode {
+export function NumbersPage({ book = "numbers", setup = false }: { book?: Book; /** A mailbox's setup, where its inbox opens by default. */ setup?: boolean }): ReactNode {
   const HOME = `/channels/${book}`;
   const said = EMPTY[book];
   // A phone opens on the list, a tap away from each one; a desk opens the first beside it.
@@ -95,6 +96,9 @@ export function NumbersPage({ book = "numbers" }: { book?: Book }): ReactNode {
   const elsewhere = open === undefined && asked !== undefined ? every?.find((one) => one.route.number === asked && (one.route.channel === on || on === "phone") && bookOf(one.route.channel) !== book) : undefined;
   if (elsewhere !== undefined) return <Navigate to={pathOf(asked ?? "", elsewhere.route.channel)} replace />;
   if (rows !== null && asked !== undefined && open === undefined) return <Navigate to={HOME} replace />;
+
+  // An open mailbox fills the page with its inbox, or its setup, under tabs of its own.
+  const inbox = book === "mailboxes" && open?.route.number != null;
 
   const add = (
     <button type="button" className="app-button num-add" onClick={() => setAdding(true)}>
@@ -137,6 +141,25 @@ export function NumbersPage({ book = "numbers" }: { book?: Book }): ReactNode {
             {rows !== null && rows.length > 0 && shownRows.length === 0 && <p className="dash-quiet app-none">{said.none}</p>}
           </div>
         </aside>
+        {inbox && open?.route.number != null && (
+          <div className="app-open inbox-open">
+            <nav className="app-tabs" aria-label="The mailbox">
+              <NavLink end to={pathOf(open.route.number, "email")} className={({ isActive }) => (isActive ? "app-tab app-tab-on" : "app-tab")}>
+                Inbox
+              </NavLink>
+              <NavLink end to={`${pathOf(open.route.number, "email")}/setup`} className={({ isActive }) => (isActive ? "app-tab app-tab-on" : "app-tab")}>
+                Setup
+              </NavLink>
+            </nav>
+            {!setup && <MailboxInbox address={open.route.number} />}
+            {setup && (
+              <div className="app-main">
+                <NumberView key={`${open.route.number}:${open.route.channel}`} row={open} carriers={carriers} catalog={catalog} agents={slugs} onChanged={reread} onGone={() => (reread(), void navigate(HOME, { replace: true }))} />
+              </div>
+            )}
+          </div>
+        )}
+        {!inbox && (
         <div className="app-open">
           <div className="app-main">
             {refused !== null && <p className="app-refused">{refused}</p>}
@@ -158,6 +181,7 @@ export function NumbersPage({ book = "numbers" }: { book?: Book }): ReactNode {
             {book === "numbers" && rows !== null && rows.length > 0 && <OutboundCard />}
           </div>
         </div>
+        )}
       </div>
       {adding && <AddNumberPanel agents={slugs} channel={book === "numbers" ? "numbers" : book === "mailboxes" ? "email" : book} onAdded={reread} onClose={stopAdding} />}
     </>
