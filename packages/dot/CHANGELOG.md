@@ -4,6 +4,10 @@
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version numbers and tags are the
 maintainer's call.
 
+## 0.11.58 — onEnd reads the conversation, and a written conversation closes after five quiet minutes and opens on the agent's state (2026-12-04)
+
+- Released with the SDKs: nothing of this package changed.
+
 ## 0.11.57 — an app's flows run on a cron, a flow writes on WhatsApp inside the 24 hours, and the web chat says what the agent is doing (2026-12-02)
 
 - Released with the SDKs: nothing of this package changed.

@@ -4,7 +4,7 @@ Every change a person using this gem would notice. The format is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version numbers and tags are the
 maintainer's call.
 
-## [Unreleased]
+## [0.11.58] — onEnd reads the conversation, and a written conversation closes after five quiet minutes and opens on the agent's state (2026-12-04)
 - **`on_end(conversation)` reads the conversation.** `conversation.extract(schema, instructions:, model:)` has a model
   read the whole conversation, the earlier ones it carried on included, into the JSON Schema of an object
   (`POST /v1/calls/{call}/extract`), as a flow's `step.extract` reads words, and raises `Pinecall::ExtractRefused` when

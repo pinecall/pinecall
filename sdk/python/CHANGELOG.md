@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.58 — onEnd reads the conversation, and a written conversation closes after five quiet minutes and opens on the agent's state (2026-12-04)
 - **`on_end(conversation)` reads the conversation.** `await conversation.extract(Schema, instructions=..., model=...)` has a model read the whole conversation, the earlier ones it carried on included, into a pydantic model or a JSON Schema (`POST /v1/calls/{call}/extract`), as a flow's `step.extract` reads words, and raises `ExtractRefused` when nothing could read it. `Conversation`, a `CallWorld` with `extract`, is exported; an override of `on_end` names its parameter `conversation`. What `on_end` writes to the state is sent before `call.done`, so it lands on the call's last state; the gateway now waits up to 30 s for it. `ExtractRefused` is exported from the package as before. `pinecall.testing.Gateway` answers both with `pc.carries(call, state)` and `pc.reads(answer)`.
 - **A written call opens where the contact's last conversation with the agent left it.** The SDK asks `GET /v1/calls/{call}/carried` as a written call opens and restores that state before `on_call`, which writes over it; a state the opener asked for still wins over both. A chat (WhatsApp, SMS, Messenger, Instagram) now closes after five quiet minutes, an email after two hours. Needs a gateway at this release.
 

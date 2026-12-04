@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.58 — onEnd reads the conversation, and a written conversation closes after five quiet minutes and opens on the agent's state (2026-12-04)
+
+- **A written conversation closes after five quiet minutes.** A thread on WhatsApp, SMS, Messenger or Instagram is
+  over once its contact has been quiet five minutes (`Channel.waits_s`), an email after two hours: its judges and its
+  app's end hook run while it is fresh. The next message opens a call that carries it on, as before.
+- **`GET /v1/calls/{call}/carried`** answers the agent's state as the call this one carries on ended (empty for a call
+  of its own, or one of another agent), which the SDKs restore before the start hook of a written call.
+- **`POST /v1/calls/{call}/extract`** `{schema, instructions?, model?}` has a model read the call's whole conversation,
+  the calls it carried on included, into the object a JSON Schema says, as a flow's `extract` step does: `{data}`, or
+  `{data: null, refused, message}`, metered as one written turn under the agent, `onEnd` and the call.
+- **The seal waits up to 30 s for an app's end hook** (was 3 s), so a hook that asks a model lands its lines and its
+  state before `call.score`.
+
 ## 0.11.57 — an app's flows run on a cron, a flow writes on WhatsApp inside the 24 hours, and the web chat says what the agent is doing (2026-12-02)
 
 - **A participant reads which tool runs.** The public projection keeps `tool.call` with its `call_id` and `name`,

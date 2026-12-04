@@ -5,7 +5,7 @@ All notable changes to `@pinecall/agents`, the package a tenant writes an agent 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version numbers and tags are the
 maintainer's call, so everything sits under Unreleased until one is cut.
 
-## Unreleased
+## 0.11.58 — onEnd reads the conversation, and a written conversation closes after five quiet minutes and opens on the agent's state (2026-12-04)
 - **`onEnd(conversation)` reads the conversation.** `conversation.extract(schema, { instructions?, model? })` has a model
   read the whole conversation, the earlier ones it carried on included, into a zod object or a JSON Schema
   (`POST /v1/calls/{call}/extract`), as a flow's `step.extract` reads words, and throws `ExtractRefused` when nothing could
